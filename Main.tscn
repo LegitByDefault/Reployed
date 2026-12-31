@@ -1,0 +1,16 @@
+Main (Node) — scripts/core/DeployedMainBootstrap.gd (optional thin boot helper)
+├── Coordinator (Node) — scripts/ui/DeployedShellCoordinator.gd
+├── Systems
+│   ├── Lobby (Node) — scripts/network/DeployedLanLobby.gd
+│   ├── MatchDirector (Node) — scripts/network/DeployedMatchDirector.gd
+│   ├── OffersBoard (Node) — scripts/economy/DeployedOffersBoard.gd
+│   ├── RadioSystem (Node) — scripts/comms/DeployedRadioSystem.gd
+│   ├── ProximityVoice (Node) — scripts/comms/DeployedProximityVoice.gd
+│   ├── Ballistics (Node) — scripts/combat/DeployedBallistics.gd
+│   ├── WeaponCatalog (Node) — scripts/combat/DeployedWeaponCatalog.gd
+│   ├── EnvironmentCycle (Node) — scripts/world/DeployedEnvironmentCycle.gd
+│   └── CacheSpawner (Node) — scripts/world/DeployedCacheSpawner.gd
+├── FrontendLayer (CanvasLayer) — layer = 10
+│   └── DeployedFrontendShell (Control) — scripts/ui/DeployedFrontendShell.gd
+└── HudLayer (CanvasLayer) — layer = 20, visible = false during shell
+    └── DeployedTouchHud (Control) — scripts/ui/DeployedTouchHud.gd
