@@ -1,0 +1,51 @@
+name: Deployed Repo Check
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check expected files and autoloads
+        run: |
+          set -e
+          files=(
+            "project.godot"
+            "export_presets.cfg"
+            "scenes/MainMenu.tscn"
+            "scenes/DeployedLobby.tscn"
+            "scenes/DeployedWorldMap.tscn"
+            "scripts/core/GameConfig.gd"
+            "scripts/economy/StashManager.gd"
+            "scripts/network/DeployedNetworkManager.gd"
+            "scripts/network/DeployedLanDiscovery.gd"
+            "scripts/combat/LimbDamageComponent.gd"
+            "scripts/inventory/CarrySystem.gd"
+            "scripts/world/DeployedDropAndZone.gd"
+            "scripts/world/DeployedWorldController.gd"
+            "scripts/world/DeployedInfrastructureNode.gd"
+            "scripts/world/DeployedSupplyCrateDrop.gd"
+            "scripts/crafting/DeployedSalvageCraft.gd"
+            "scripts/ui/DeployedMainMenu.gd"
+            "scripts/ui/DeployedLobbyController.gd"
+          )
+          missing=0
+          for f in "${files[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "MISSING: $f"
+              missing=1
+            else
+              echo "OK: $f"
+            fi
+          done
+          echo "--- Workflows ---"
+          ls -la .github/workflows || true
+          echo "--- Autoload lines in project.godot ---"
+          grep -nE 'GameConfig|StashManager|NetworkManager|LanDiscovery|main_scene' project.godot || true
+          exit $missing
