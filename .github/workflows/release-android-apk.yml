@@ -1,0 +1,48 @@
+name: Deployed Release Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+jobs:
+  verify-release-readiness:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Confirm temporary bootstraps are gone
+        run: |
+          set -euo pipefail
+          for wf in \
+            .github/workflows/auto-bootstrap.yml \
+            .github/workflows/bootstrap-ballistics-optics.yml \
+            .github/workflows/bootstrap-maps-terrain.yml \
+            .github/workflows/bootstrap-integration-qa.yml \
+            .github/workflows/wire-world-integration.yml \
+            .github/workflows/bootstrap-lan-hardening.yml
+          do
+            if [ -e "$wf" ]; then
+              echo "::error::Temporary workflow still present: $wf"
+              exit 1
+            fi
+          done
+          echo "Bootstrap cleanup verified for ${{ inputs.version_tag }}."
+
+      - name: Confirm signing secrets are populated
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          for k in ANDROID_KEYSTORE_B64 ANDROID_KEYSTORE_ALIAS ANDROID_KEYSTORE_PASS; do
+            test -n "${!k:-}" || { echo "::error::Missing secret $k"; exit 1; }
+          done
+          echo "Signing secrets present."
