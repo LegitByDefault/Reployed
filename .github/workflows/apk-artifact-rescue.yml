@@ -1,0 +1,71 @@
+name: Deployed APK Artifact Rescue
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_name:
+        description: "Artifact name for the Android APK bundle"
+        required: false
+        default: "Deployed-android-apk"
+
+permissions:
+  contents: read
+
+jobs:
+  locate-or-build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Search repo for existing APK / AAB / export config
+        id: find_apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -la
+          echo "--- Export presets ---"
+          ls -la export_presets.cfg android/build 2>/dev/null || true
+          APK_LIST=$(find . -maxdepth 5 -type f \( -name "*.apk" -o -name "*.aab" \) 2>/dev/null || true)
+          echo "Found APKs:"
+          echo "$APK_LIST"
+          if [ -n "$APK_LIST" ]; then
+            mkdir -p apk_out
+            while IFS= read -r f; do
+              [ -n "$f" ] && cp -f "$f" apk_out/
+            done <<< "$APK_LIST"
+            echo "has_apk=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_apk=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload found APK artifacts
+        if: steps.find_apk.outputs.has_apk == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: apk_out/*
+          if-no-files-found: ignore
+
+      - name: Write build-diag note when no APK exists in repo
+        if: steps.find_apk.outputs.has_apk != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p apk_out
+          {
+            echo "No .apk or .aab file was committed in LegitByDefault/Reployed@main."
+            echo "Check deployed-ci.yml -> android-apk job to confirm:"
+            echo "1. Godot 4.8 Android export templates are installed in CI."
+            echo "2. export_presets.cfg defines an Android (arm64-v8a) preset."
+            echo "3. actions/upload-artifact@v4 runs inside android-apk (not only package-bundle)."
+          } > apk_out/NO_APK_IN_REPO.txt
+
+      - name: Upload diagnostic note if no APK found
+        if: steps.find_apk.outputs.has_apk != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}-diag
+          path: apk_out/NO_APK_IN_REPO.txt
