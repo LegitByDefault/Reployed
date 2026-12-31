@@ -1,0 +1,48 @@
+name: Cleanup Temporary Bootstrap Workflows
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_cleanup:
+        description: "Type DELETE to remove temporary bootstrap workflow files"
+        required: true
+        default: "HOLD"
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Remove temporary bootstrap workflows if confirmed
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.confirm_cleanup }}" != "DELETE" ]; then
+            echo "Cleanup skipped. Set confirm_cleanup=DELETE to execute."
+            exit 0
+          fi
+
+          removed=0
+          for f in \
+            .github/workflows/bootstrap-integration-qa.yml \
+            .github/workflows/verify-paths.yml
+          do
+            if [ -f "$f" ]; then
+              git rm -f "$f"
+              removed=$((removed + 1))
+            fi
+          done
+
+          if [ "$removed" -gt 0 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore: remove temporary bootstrap workflows"
+            git push
+          else
+            echo "No temporary bootstrap workflow files found."
+          fi
