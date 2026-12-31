@@ -1,0 +1,48 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/DeployedStashScreen.gd" id="1_stash"]
+
+[node name="DeployedStashScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_stash")
+
+[node name="TopBar" type="HBoxContainer" parent="."]
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 900.0
+offset_bottom = 76.0
+
+[node name="CashLabel" type="Label" parent="TopBar"]
+layout_mode = 2
+text = "Stash Cash: $2500"
+
+[node name="BackButton" type="Button" parent="TopBar"]
+layout_mode = 2
+text = "Back to Menu"
+
+[node name="Content" type="HBoxContainer" parent="."]
+offset_left = 24.0
+offset_top = 100.0
+offset_right = 1120.0
+offset_bottom = 620.0
+
+[node name="ItemsList" type="ItemList" parent="Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CraftPanel" type="VBoxContainer" parent="Content"]
+layout_mode = 2
+
+[node name="CraftFeedlineButton" type="Button" parent="Content/CraftPanel"]
+layout_mode = 2
+text = "Craft Feedline Kit"
+
+[node name="CraftStatus" type="Label" parent="Content/CraftPanel"]
+layout_mode = 2
+text = "Ready"
+
+[connection signal="pressed" from="TopBar/BackButton" to="." method="_on_back_pressed"]
+[connection signal="pressed" from="Content/CraftPanel/CraftFeedlineButton" to="." method="_on_craft_feedline_pressed"]
