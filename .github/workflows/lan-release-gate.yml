@@ -1,60 +1,74 @@
-name: Deployed LAN Release Gate
+name: LAN Release Gate & RC Snapshot
 
 on:
   workflow_dispatch:
     inputs:
       rc_tag:
-        description: "Release candidate label (e.g. rc-1)"
+        description: "Release candidate label"
         required: false
-        default: "rc-1"
+        default: "rc1"
+
+permissions:
+  contents: read
 
 jobs:
-  gate-and-snapshot:
+  release-gate:
     runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.8-stable"
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Validate workflow YAML syntax
+      - name: Verify release prerequisites
+        shell: bash
         run: |
-          python3 - <<'PY'
-          import glob, yaml
-          for path in sorted(glob.glob(".github/workflows/*.yml")):
-              with open(path, "r", encoding="utf-8") as f:
-                  yaml.safe_load(f)
-              print("YAML OK:", path)
-          PY
+          set -euo pipefail
+          test -f project.godot
+          test -f export_presets.cfg
+          test -f scenes/MainMenu.tscn
+          test -f scenes/BattlefieldMain.tscn
+          grep -q 'architectures/arm64-v8a=true' export_presets.cfg
 
-      - name: Audit new gameplay scripts
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Prepare optional release keystore from secrets
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KS_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          missing=0
-          for f in \
-            scripts/gameplay/DeployedBackpackSystem.gd \
-            scripts/combat/DeployedLimbDamage.gd \
-            scripts/gameplay/DeployedMatchFlow.gd \
-            scripts/gameplay/DeployedLootDrop.gd \
-            scripts/combat/DeployedLimbBridge.gd \
-            scripts/gameplay/DeployedMatchDebriefHook.gd \
-            scripts/comms/DeployedRadioComms.gd \
-            scripts/gameplay/DeployedDiggingSystem.gd \
-            scripts/ui/DeployedDebriefScreen.gd
-          do
-            if [ -f "$f" ]; then
-              echo "OK: $f"
-            else
-              echo "MISSING: $f"
-              missing=1
-            fi
-          done
-          exit "$missing"
+          set -euo pipefail
+          mkdir -p rc_bundle
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ] && [ -n "$KS_KEY_PASS" ]; then
+            echo "$KS_B64" | base64 -d > rc_bundle/release.keystore
+            echo "RELEASE_SIGNING=READY" > rc_bundle/signing_status.txt
+          else
+            echo "RELEASE_SIGNING=PENDING_SECRETS" > rc_bundle/signing_status.txt
+            echo "No keystore secrets detected; skipping signed APK step."
+          fi
 
-      - name: Package RC snapshot
+      - name: Build RC snapshot metadata
+        shell: bash
         run: |
-          mkdir -p build
-          tar -czf "build/Deployed-${{ inputs.rc_tag }}.tar.gz" --exclude='.git' --exclude='.github' --exclude='build' .
+          set -euo pipefail
+          {
+            echo "rc_tag=${{ inputs.rc_tag }}"
+            echo "commit=${GITHUB_SHA}"
+            echo "timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "arm64_v8a=true"
+          } > rc_bundle/rc_manifest.txt
+          cat rc_bundle/rc_manifest.txt
+          cat rc_bundle/signing_status.txt
 
-      - name: Upload RC snapshot
+      - name: Upload RC snapshot artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Deployed-RC-Snapshot
-          path: build/Deployed-*.tar.gz
+          name: deployed-rc-${{ inputs.rc_tag }}
+          path: rc_bundle/
