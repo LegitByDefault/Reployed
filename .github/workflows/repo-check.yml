@@ -46,6 +46,7 @@ jobs:
             "scripts/world/DeployedWorldController.gd"
             "scripts/world/DeployedInfrastructureNode.gd"
             "scripts/world/DeployedExtractionZone.gd"
+            "scripts/world/DeployedSalvageWreck.gd"
             "scripts/world/DeployedSupplyCrateDrop.gd"
             "scripts/world/DeployedCrateSpawner.gd"
             "scripts/crafting/DeployedSalvageCraft.gd"
@@ -65,6 +66,4 @@ jobs:
               echo "OK: $f"
             fi
           done
-          echo "--- Preset check ---"
-          grep -nE 'name="Android"|platform="Android"' export_presets.cfg || echo "WARN: No Android preset found in export_presets.cfg"
           exit $missing
