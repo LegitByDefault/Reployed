@@ -9,7 +9,7 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     container:
-      image: barichello/godot-ci:4.8-stable
+      image: barichello/godot-ci:4.8
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -22,7 +22,7 @@ jobs:
           test -f scenes/DeployedLobby.tscn
           test -f scenes/DeployedWorldMap.tscn
 
-      - name: Check Godot export templates & SDK paths
+      - name: Check Godot export templates & import
         run: |
           ls -la ~/.local/share/godot/export_templates || true
           godot --headless --quit --import
