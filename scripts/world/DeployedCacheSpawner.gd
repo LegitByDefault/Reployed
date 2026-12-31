@@ -3,7 +3,6 @@ extends Node
 
 signal caches_generated(spawned_caches: Array)
 
-# Template cache archetypes matching the world design
 const CACHE_TEMPLATES := [
 	{
 		"archetype": "creek_clamshell",
