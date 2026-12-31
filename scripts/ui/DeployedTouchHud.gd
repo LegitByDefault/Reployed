@@ -1,7 +1,7 @@
 class_name DeployedTouchHud
 extends Control
 
-signal action_triggered(action_name: String) # "fire", "ads", "peek_left", "peek_right", "ptt_down", "ptt_up", "context_action", "map_toggle", "help_toggle"
+signal action_triggered(action_name: String)
 
 @export var grenade_gravity: float = 9.81
 
