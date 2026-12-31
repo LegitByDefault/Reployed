@@ -1,0 +1,180 @@
+name: Deployed Bootstrap - Integration & QA
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_message:
+        description: "Commit message for integration glue and smoke test bundle"
+        required: false
+        default: "feat: add DeployedWorldIntegration, DeployedSmokeTest, and LAN/APK QA docs"
+
+permissions:
+  contents: write
+
+jobs:
+  generate-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Generate world integration, smoke test, and QA doc
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = {
+              "scripts/world/DeployedWorldIntegration.gd": """class_name DeployedWorldIntegration
+          extends Node
+
+          @export var auto_generate_map: bool = true
+          @export var build_compounds: bool = true
+          @export var initial_weather: DeployedWeatherController.WeatherState = DeployedWeatherController.WeatherState.CLEAR
+          @export var initial_optics: DeployedOpticsController.OpticsMode = DeployedOpticsController.OpticsMode.OFF
+
+          var map_gen: DeployedMapGenerator
+          var structures: DeployedStructureBuilder
+          var fortifications: DeployedFortificationSystem
+          var weather: DeployedWeatherController
+          var optics: DeployedOpticsController
+          var mic: DeployedMicPipeline
+          var net_sync: DeployedNetworkSync
+          var compass: DeployedCompassHud
+
+          func bind_world(world: DeployedWorldController) -> void:
+          \tif world == null:
+          \t\treturn
+
+          \tvar gfx := get_node_or_null("/root/GraphicsConfig")
+          \tvar sun := world.get_node_or_null("Sun") as DirectionalLight3D
+          \tvar env := world.get_node_or_null("WorldEnvironment") as WorldEnvironment
+          \tif gfx and gfx.has_method("apply_to_viewport"):
+          \t\tgfx.apply_to_viewport(world.get_viewport(), env, sun)
+
+          \tif auto_generate_map:
+          \t\tmap_gen = DeployedMapGenerator.new()
+          \t\tworld.add_child(map_gen)
+          \t\tmap_gen.generate()
+
+          \tif build_compounds:
+          \t\tstructures = DeployedStructureBuilder.new()
+          \t\tworld.add_child(structures)
+          \t\tstructures.build_compound_layout()
+
+          \tfortifications = DeployedFortificationSystem.new()
+          \tworld.add_child(fortifications)
+
+          \tweather = DeployedWeatherController.new()
+          \tworld.add_child(weather)
+          \tweather.apply_weather(initial_weather, sun, env)
+
+          \tmic = DeployedMicPipeline.new()
+          \tworld.add_child(mic)
+
+          \tnet_sync = DeployedNetworkSync.new()
+          \tworld.add_child(net_sync)
+
+          \tvar hud := world.get_node_or_null("HUD")
+          \tif hud:
+          \t\tcompass = DeployedCompassHud.new()
+          \t\thud.add_child(compass)
+          \t\tcompass.bind_targets(world.player, world.extraction_pad)
+
+          \tif world.player and world.player.camera:
+          \t\toptics = DeployedOpticsController.new()
+          \t\tworld.player.add_child(optics)
+          \t\toptics.attach_to_camera(world.player.camera, hud)
+          \t\toptics.set_mode(initial_optics)
+
+          func fire_ballistic(player: DeployedPlayer, weapon_id: String = "m4a1", attachments: Array = []) -> Dictionary:
+          \tif player == null or player.camera == null:
+          \t\treturn {}
+          \tvar spec := DeployedWeaponCatalog.build_loadout(weapon_id, attachments)
+          \tvar dir := -player.camera.global_transform.basis.z
+          \tvar spread := float(spec.get("base_spread", 0.01))
+          \tdir = (dir + Vector3(
+          \t\trandf_range(-spread, spread),
+          \t\trandf_range(-spread, spread),
+          \t\trandf_range(-spread, spread)
+          \t)).normalized()
+          \treturn DeployedBallistics.trace_shot(
+          \t\tplayer.get_world_3d(),
+          \t\tplayer.camera.global_position,
+          \t\tdir,
+          \t\tfloat(spec.get("damage", 28.0)),
+          \t\tString(spec.get("caliber", "556x45")),
+          \t\tfloat(spec.get("range", 160.0)),
+          \t\t2,
+          \t\t[player.get_rid()]
+          \t)
+          """,
+              "scripts/tools/DeployedSmokeTest.gd": """class_name DeployedSmokeTest
+          extends RefCounted
+
+          static func run_all(world: Node3D = null) -> Dictionary:
+          \tvar report := {"ok": true, "checks": []}
+
+          \tvar loadout := DeployedWeaponCatalog.build_loadout("scar_h", ["suppressor", "acog_4x"])
+          \treport["checks"].append("loadout_ok:%s" % str(loadout.has("damage")))
+
+          \tvar comms := DeployedRadioComms.new()
+          \tvar link := comms.evaluate_radio_link(
+          \t\tworld.get_world_3d() if world else null,
+          \t\tVector3.ZERO,
+          \t\tVector3(15.0, 0.0, 0.0),
+          \t\tDeployedRadioComms.RadioTier.HT,
+          \t\ttrue, 1,
+          \t\tDeployedRadioComms.RadioTier.HT,
+          \t\ttrue, 1
+          \t)
+          \treport["checks"].append("prox_link:%s" % str(link.get("connected", false)))
+
+          \tvar degraded := comms.degrade_message("CONTACT NORTH RIDGE", 0.38)
+          \treport["checks"].append("degrade_len:%d" % degraded.length())
+
+          \treturn report
+          """,
+              "docs/LAN_ANDROID_QA.md": """# Deployed — LAN & Android APK QA Checklist
+
+          ## 1. Pre-Flight (CI)
+          - Confirm `Deployed Repo Check`, `Deployed Bootstrap Check`, and `Deployed CI` are green on `main`.
+          - Confirm `project.godot` autoloads include `GameConfig`, `GraphicsConfig`, `StashManager`, `NetworkManager`, and `LanDiscovery`.
+
+          ## 2. Host + Client LAN Test (Up to 12 Players)
+          1. Connect both devices to the same Wi-Fi/LAN subnet (or local hotspot).
+          2. Device A (Host): Open **Lobby**, set match rules (zone, respawn delay, radio gating), start hosting.
+          3. Device B (Client): Verify LAN discovery lists the host, join, and confirm lobby sync.
+          4. Start match; verify drop plane, parachute/landing, and zone shrink sync.
+
+          ## 3. Realism, Comms & Combat Checks
+          - **Proximity:** Stand within 28m with radios off/mismatched; verify voice/text still passes.
+          - **Radios (HT / Manpack / Base):** Test behind terrain ridges and huts; confirm static/breakup and hard dropout beyond range.
+          - **Ballistics & Armor:** Verify shallow shots on steel/bunkers ricochet/penetrate and knee hits slow movement.
+          - **Digging & Compounds:** Excavate a foxhole/trench; verify stamina drain and loot/lanterns inside huts and bunkers.
+          - **Optics & Weather:** Cycle `NVG_GREEN`, `NVG_WHITE`, `THERMAL`, flashlight, and IR illuminator during `NIGHT_CLEAR`.
+          - **Extraction & Stash:** Hold extraction pad to completion; verify cash + loot persist in `user://deployed_stash.json` and survive `.bak` recovery.
+          """,
+          }
+
+          for rel, content in files.items():
+              p = Path(rel)
+              p.parent.mkdir(parents=True, exist_ok=True)
+              p.write_text(content.replace("          ", ""), encoding="utf-8")
+          PY
+
+      - name: Commit generated files to main
+        run: |
+          set -euo pipefail
+          git config user.name "deployed-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "${{ inputs.commit_message }}"
+          git push origin main
