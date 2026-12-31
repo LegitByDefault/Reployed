@@ -25,6 +25,10 @@ jobs:
             "scenes/DeployedBot.tscn"
             "scenes/DeployedTouchControls.tscn"
             "scenes/DeployedStashScreen.tscn"
+            "scenes/DeployedStoreScreen.tscn"
+            "scenes/DeployedRadioHud.tscn"
+            "scenes/DeployedSupplyCrate.tscn"
+            "scenes/DeployedLootCrate.tscn"
             "scripts/core/GameConfig.gd"
             "scripts/economy/StashManager.gd"
             "scripts/economy/DeployedTradeMarket.gd"
@@ -49,6 +53,7 @@ jobs:
             "scripts/ui/DeployedLobbyController.gd"
             "scripts/ui/DeployedTouchControls.gd"
             "scripts/ui/DeployedStashScreen.gd"
+            "scripts/ui/DeployedStoreScreen.gd"
             "scripts/ui/DeployedRadioHud.gd"
           )
           missing=0
