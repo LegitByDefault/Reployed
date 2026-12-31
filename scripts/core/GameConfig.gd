@@ -13,41 +13,39 @@ const HELP_TEXT := """
 """
 
 var local_role: Role = Role.PLAYER
-var dev_pin_hash: String = "RAGNAROK_LOCAL" # Replace with SHA256 check in release
+var dev_pin_hash: String = "RAGNAROK_LOCAL"
 
-# HOST-CONFIGURABLE MATCH SETTINGS
 var match_settings := {
-    "max_players": 12,          # Host + up to 11 joiners
-    "bot_count": 4,             # Fill empty slots or play solo vs bots
-    "match_duration_sec": 1200, # 20 minutes
-    "respawn_delay_sec": 30,    # Respawn from new plane after death
-    "zone_enabled": true,       # Can be completely disabled
-    "zone_shrink_speed": 1.0,
-    "zone_damage_per_sec": 4.0,
-    "friendly_fire": false,
-    "salvage_spawn_rate": 1.0,
-    "open_mic_pregame": true,
-    "radio_only_in_match": true
+	"max_players": 12,
+	"bot_count": 4,
+	"match_duration_sec": 1200,
+	"respawn_delay_sec": 30,
+	"zone_enabled": true,
+	"zone_shrink_speed": 1.0,
+	"zone_damage_per_sec": 4.0,
+	"friendly_fire": false,
+	"salvage_spawn_rate": 1.0,
+	"open_mic_pregame": true,
+	"radio_only_in_match": true
 }
 
-# DEV-ONLY TUNABLES (Ragnarok tier)
 var dev_settings := {
-    "debug_hitboxes": false,
-    "debug_network_stats": false,
-    "limb_dismemberment_enabled": true,
-    "dismember_damage_threshold": 65.0,
-    "knee_cripple_hits": 2,
-    "global_damage_mult": 1.0
+	"debug_hitboxes": false,
+	"debug_network_stats": false,
+	"limb_dismemberment_enabled": true,
+	"dismember_damage_threshold": 65.0,
+	"knee_cripple_hits": 2,
+	"global_damage_mult": 1.0
 }
 
 func unlock_dev_mode(input_code: String) -> bool:
-    if input_code == dev_pin_hash:
-        local_role = Role.DEV
-        return true
-    return false
+	if input_code == dev_pin_hash:
+		local_role = Role.DEV
+		return true
+	return false
 
 func can_edit_host_settings() -> bool:
-    return local_role >= Role.HOST
+	return local_role >= Role.HOST
 
 func can_edit_dev_settings() -> bool:
-    return local_role == Role.DEV
+	return local_role == Role.DEV
