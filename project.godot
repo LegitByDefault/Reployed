@@ -9,6 +9,8 @@ boot_splash/bg_color=Color(0.06, 0.07, 0.06, 1)
 boot_splash/fullsize=true
 
 [autoload]
+
+GraphicsConfig="*res://scripts/core/DeployedGraphicsConfig.gd"
 GameConfig="*res://scripts/core/GameConfig.gd"
 StashManager="*res://scripts/economy/StashManager.gd"
 NetworkManager="*res://scripts/network/DeployedNetworkManager.gd"

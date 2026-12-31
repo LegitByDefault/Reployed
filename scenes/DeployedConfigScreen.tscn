@@ -1,0 +1,72 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/DeployedConfigScreen.gd" id="1_cfg"]
+
+[node name="DeployedConfigScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_cfg")
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_left = 40.0
+offset_top = 40.0
+offset_right = 920.0
+offset_bottom = 600.0
+
+[node name="VBox" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+
+[node name="RoleLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "Active Role: PLAYER"
+
+[node name="QualityRow" type="HBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+
+[node name="QualityOption" type="OptionButton" parent="Panel/VBox/QualityRow"]
+layout_mode = 2
+
+[node name="FovRow" type="HBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+
+[node name="FovSlider" type="HSlider" parent="Panel/VBox/FovRow"]
+layout_mode = 2
+min_value = 60.0
+max_value = 110.0
+value = 75.0
+
+[node name="PttToggle" type="CheckButton" parent="Panel/VBox"]
+layout_mode = 2
+button_pressed = true
+text = "Push-to-Talk Mic"
+
+[node name="HostBox" type="VBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+
+[node name="ZoneToggle" type="CheckButton" parent="Panel/VBox/HostBox"]
+layout_mode = 2
+button_pressed = true
+text = "Host: Shrinking Zone Enabled"
+
+[node name="DevBox" type="VBoxContainer" parent="Panel/VBox"]
+layout_mode = 2
+
+[node name="GoreToggle" type="CheckButton" parent="Panel/VBox/DevBox"]
+layout_mode = 2
+text = "Dev: Limb Dismemberment"
+
+[node name="StatusLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "Ready"
+
+[node name="BackButton" type="Button" parent="Panel/VBox"]
+layout_mode = 2
+text = "Back"
+
+[connection signal="item_selected" from="Panel/VBox/QualityRow/QualityOption" to="." method="_on_quality_selected"]
+[connection signal="toggled" from="Panel/VBox/HostBox/ZoneToggle" to="." method="_on_zone_toggled"]
+[connection signal="toggled" from="Panel/VBox/DevBox/GoreToggle" to="." method="_on_gore_toggled"]
+[connection signal="pressed" from="Panel/VBox/BackButton" to="." method="_on_back_pressed"]
