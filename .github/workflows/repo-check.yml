@@ -21,12 +21,19 @@ jobs:
             "scenes/MainMenu.tscn"
             "scenes/DeployedLobby.tscn"
             "scenes/DeployedWorldMap.tscn"
+            "scenes/DeployedPlayer.tscn"
+            "scenes/DeployedTouchControls.tscn"
+            "scenes/DeployedStashScreen.tscn"
             "scripts/core/GameConfig.gd"
             "scripts/economy/StashManager.gd"
             "scripts/network/DeployedNetworkManager.gd"
             "scripts/network/DeployedLanDiscovery.gd"
             "scripts/combat/LimbDamageComponent.gd"
+            "scripts/combat/DeployedHitboxZone.gd"
+            "scripts/combat/DeployedWeaponController.gd"
             "scripts/inventory/CarrySystem.gd"
+            "scripts/inventory/DeployedLootItem.gd"
+            "scripts/player/DeployedPlayer.gd"
             "scripts/world/DeployedDropAndZone.gd"
             "scripts/world/DeployedWorldController.gd"
             "scripts/world/DeployedInfrastructureNode.gd"
@@ -34,6 +41,8 @@ jobs:
             "scripts/crafting/DeployedSalvageCraft.gd"
             "scripts/ui/DeployedMainMenu.gd"
             "scripts/ui/DeployedLobbyController.gd"
+            "scripts/ui/DeployedTouchControls.gd"
+            "scripts/ui/DeployedStashScreen.gd"
           )
           missing=0
           for f in "${files[@]}"; do
@@ -44,8 +53,4 @@ jobs:
               echo "OK: $f"
             fi
           done
-          echo "--- Workflows ---"
-          ls -la .github/workflows || true
-          echo "--- Autoload lines in project.godot ---"
-          grep -nE 'GameConfig|StashManager|NetworkManager|LanDiscovery|main_scene' project.godot || true
           exit $missing
