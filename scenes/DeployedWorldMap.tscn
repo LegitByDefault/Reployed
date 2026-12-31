@@ -1,95 +1,106 @@
-class_name DeployedWorldController
-extends Node3D
+[gd_scene load_steps=15 format=3]
 
-@export var match_time_remaining: float = 1200.0
+[ext_resource type="Script" path="res://scripts/world/DeployedWorldController.gd" id="1_world"]
+[ext_resource type="Script" path="res://scripts/world/DeployedDropAndZone.gd" id="2_drop"]
+[ext_resource type="PackedScene" path="res://scenes/DeployedPlayer.tscn" id="3_player"]
+[ext_resource type="Script" path="res://scripts/world/DeployedInfrastructureNode.gd" id="4_infra"]
+[ext_resource type="PackedScene" path="res://scenes/DeployedBot.tscn" id="5_bot"]
+[ext_resource type="PackedScene" path="res://scenes/DeployedTouchControls.tscn" id="6_touch"]
+[ext_resource type="Script" path="res://scripts/world/DeployedExtractionZone.gd" id="7_extract"]
+[ext_resource type="PackedScene" path="res://scenes/DeployedRadioHud.tscn" id="8_radio"]
+[ext_resource type="Script" path="res://scripts/world/DeployedSalvageWreck.gd" id="9_wreck"]
 
-@onready var drop_and_zone: DeployedDropAndZone = $DropAndZone
-@onready var player: DeployedPlayer = $Player
-@onready var touch_controls: DeployedTouchControls = $TouchControls
-@onready var extraction_pad: DeployedExtractionZone = $ExtractionPad
-@onready var hud_label: Label = $HUD/StatusLabel
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(1200, 2, 1200)
 
-var _extract_ratio: float = 0.0
-var _zone_tick: float = 0.0
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(1200, 2, 1200)
 
-func _ready() -> void:
-	if player:
-		player.limb_damage.player_died.connect(_on_local_player_died)
-	if drop_and_zone:
-		drop_and_zone.player_respawn_ready.connect(_on_respawn_ready)
-	if touch_controls and player:
-		touch_controls.move_vector_changed.connect(player.set_touch_move)
-		touch_controls.look_delta.connect(player.apply_touch_look)
-		touch_controls.interact_pressed.connect(player.try_interact)
-		touch_controls.toggle_camera_pressed.connect(player.toggle_camera_mode)
-		touch_controls.fire_pressed.connect(player.try_fire)
-		touch_controls.reload_pressed.connect(func() -> void:
-			if player.weapon_controller: player.weapon_controller.start_reload()
-		)
-		touch_controls.jump_pressed.connect(func() -> void:
-			if player.is_on_floor(): player.velocity.y = player.jump_velocity
-		)
-		touch_controls.drop_duffle_pressed.connect(func() -> void:
-			if player.carry_system:
-				if not player.carry_system.left_hand_duffle.is_empty(): player.carry_system.drop_duffle("left_hand")
-				elif not player.carry_system.right_hand_duffle.is_empty(): player.carry_system.drop_duffle("right_hand")
-				elif not player.carry_system.shoulder_duffle.is_empty(): player.carry_system.drop_duffle("shoulder")
-		)
-	if extraction_pad:
-		extraction_pad.extraction_progress.connect(_on_extract_progress)
+[sub_resource type="BoxMesh" id="BoxMesh_gen"]
+size = Vector3(1.6, 1.2, 1.0)
 
-	if multiplayer.is_server() and drop_and_zone:
-		var ids: Array[int] = [1]
-		for peer_id in NetworkManager.players.keys():
-			if peer_id != 1 and peer_id not in ids:
-				ids.append(peer_id)
-		drop_and_zone.start_drop_plane(ids)
+[sub_resource type="BoxMesh" id="BoxMesh_ant"]
+size = Vector3(0.4, 4.5, 0.4)
 
-func _process(delta: float) -> void:
-	match_time_remaining = maxf(0.0, match_time_remaining - delta)
-	_apply_zone_damage(delta)
+[sub_resource type="BoxShape3D" id="BoxShape3D_extract"]
+size = Vector3(8, 3, 8)
 
-	if not hud_label or not player or not drop_and_zone:
-		return
-	var zone_state := "ON (%.0fm)" % drop_and_zone.zone_radius if GameConfig.match_settings["zone_enabled"] else "OFF"
-	var ext_text := " | EXTRACT: %d%%" % int(_extract_ratio * 100.0) if _extract_ratio > 0.01 else ""
-	var ammo_txt := "%d/%d" % [player.weapon_controller.ammo_in_mag, player.weapon_controller.reserve_ammo] if player.weapon_controller else "0/0"
-	hud_label.text = "HP: %.0f | Ammo: %s | Zone: %s | Bag: %.1fkg | T-%.0fs%s" % [
-		player.limb_damage.health,
-		ammo_txt,
-		zone_state,
-		player.carry_system.current_backpack_weight(),
-		match_time_remaining,
-		ext_text
-	]
+[sub_resource type="BoxShape3D" id="BoxShape3D_wreck"]
+size = Vector3(3.6, 1.6, 2.0)
 
-func _apply_zone_damage(delta: float) -> void:
-	if not bool(GameConfig.match_settings.get("zone_enabled", true)) or not player or not drop_and_zone:
-		return
-	var flat_pos := Vector2(player.global_position.x, player.global_position.z)
-	var center_pos := Vector2(drop_and_zone.zone_center.x, drop_and_zone.zone_center.z)
-	if flat_pos.distance_to(center_pos) <= drop_and_zone.zone_radius:
-		return
-	_zone_tick += delta
-	if _zone_tick >= 1.0:
-		_zone_tick -= 1.0
-		var dps := float(GameConfig.match_settings.get("zone_damage_per_sec", 4.0))
-		player.limb_damage.apply_hit("torso", dps, false)
+[sub_resource type="BoxMesh" id="BoxMesh_wreck"]
+size = Vector3(3.6, 1.6, 2.0)
 
-func _on_extract_progress(ratio: float) -> void:
-	_extract_ratio = ratio
+[node name="DeployedWorldMap" type="Node3D"]
+script = ExtResource("1_world")
 
-func _on_local_player_died() -> void:
-	var stash := get_node_or_null("/root/StashManager")
-	if stash:
-		stash.on_match_lost()
-	var my_id := multiplayer.multiplayer_peer.get_unique_id() if multiplayer.multiplayer_peer else 1
-	drop_and_zone.queue_respawn(my_id)
-	hud_label.text = "DOWN — Respawning from next plane in %ds..." % int(GameConfig.match_settings["respawn_delay_sec"])
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 20, 0)
+shadow_enabled = true
 
-func _on_respawn_ready(peer_id: int) -> void:
-	var my_id := multiplayer.multiplayer_peer.get_unique_id() if multiplayer.multiplayer_peer else 1
-	if peer_id == my_id and player:
-		player.limb_damage.health = 100.0
-		player.global_position = Vector3(0, 2.0, 0)
-		drop_and_zone.start_drop_plane([my_id])
+[node name="DropAndZone" type="Node3D" parent="."]
+script = ExtResource("2_drop")
+
+[node name="FloorBody" type="StaticBody3D" parent="."]
+position = Vector3(0, -1, 0)
+
+[node name="FloorShape" type="CollisionShape3D" parent="FloorBody"]
+shape = SubResource("BoxShape3D_floor")
+
+[node name="FloorMesh" type="MeshInstance3D" parent="FloorBody"]
+mesh = SubResource("BoxMesh_floor")
+
+[node name="Player" parent="." instance=ExtResource("3_player")]
+position = Vector3(0, 1.5, 0)
+
+[node name="BotPatrol" parent="." instance=ExtResource("5_bot")]
+position = Vector3(18, 1.5, -22)
+
+[node name="GeneratorNode" type="Node3D" parent="."]
+position = Vector3(6, 0.6, -8)
+script = ExtResource("4_infra")
+node_type = 0
+wire_required_meters = 5.0
+requires_fuel = true
+
+[node name="Mesh" type="MeshInstance3D" parent="GeneratorNode"]
+mesh = SubResource("BoxMesh_gen")
+
+[node name="RoofAntennaNode" type="Node3D" parent="."]
+position = Vector3(-6, 2.25, -10)
+script = ExtResource("4_infra")
+node_type = 1
+wire_required_meters = 8.0
+
+[node name="Mesh" type="MeshInstance3D" parent="RoofAntennaNode"]
+mesh = SubResource("BoxMesh_ant")
+
+[node name="WreckVehicle" type="StaticBody3D" parent="."]
+position = Vector3(10, 0.8, -14)
+script = ExtResource("9_wreck")
+
+[node name="Shape" type="CollisionShape3D" parent="WreckVehicle"]
+shape = SubResource("BoxShape3D_wreck")
+
+[node name="Mesh" type="MeshInstance3D" parent="WreckVehicle"]
+mesh = SubResource("BoxMesh_wreck")
+
+[node name="ExtractionPad" type="Area3D" parent="."]
+position = Vector3(0, 1.5, -45)
+script = ExtResource("7_extract")
+
+[node name="Shape" type="CollisionShape3D" parent="ExtractionPad"]
+shape = SubResource("BoxShape3D_extract")
+
+[node name="TouchControls" parent="." instance=ExtResource("6_touch")]
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="StatusLabel" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 880.0
+offset_bottom = 72.0
+text = "Deployed — WASD/Stick move | V TPP/FPP | E interact"
+
+[node name="RadioHud" parent="HUD" instance=ExtResource("8_radio")]
