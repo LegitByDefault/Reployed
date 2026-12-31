@@ -20,6 +20,8 @@ var left_hand_duffle: Dictionary = {}
 var right_hand_duffle: Dictionary = {}
 var shoulder_duffle: Dictionary = {}
 
+var equipped_radio_tier: DeployedRadioComms.RadioTier = DeployedRadioComms.RadioTier.HT
+
 func current_backpack_weight() -> float:
 	var total := 0.0
 	for item in backpack_items:
@@ -44,6 +46,29 @@ func equip_duffle(duffle_data: Dictionary, slot: String) -> bool:
 		_emit_state()
 		return true
 	return false
+
+func drop_duffle(slot: String) -> Dictionary:
+	var dropped := {}
+	if slot == "shoulder":
+		dropped = shoulder_duffle
+		shoulder_duffle = {}
+	elif slot == "left_hand":
+		dropped = left_hand_duffle
+		left_hand_duffle = {}
+	elif slot == "right_hand":
+		dropped = right_hand_duffle
+		right_hand_duffle = {}
+	_emit_state()
+	return dropped
+
+func transfer_to_container(container_items: Array[Dictionary], index: int) -> bool:
+	if index < 0 or index >= backpack_items.size():
+		return false
+	var item: Dictionary = backpack_items[index]
+	backpack_items.remove_at(index)
+	container_items.append(item)
+	_emit_state()
+	return true
 
 func can_fire_two_handed() -> bool:
 	return left_hand_duffle.is_empty() and right_hand_duffle.is_empty()
