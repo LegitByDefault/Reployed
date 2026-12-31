@@ -33,6 +33,7 @@ jobs:
           curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /opt/godot
           BIN=$(find /opt/godot -type f -executable -name 'Godot_*linux*' | head -n 1)
+          test -n "$BIN"
           sudo mv "$BIN" /usr/local/bin/godot
           sudo chmod +x /usr/local/bin/godot
 
@@ -66,10 +67,20 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          godot --headless --verbose --export-debug "Android" build/Deployed-debug.apk
+          set +e
+          godot --headless --verbose --export-debug "Android" build/Deployed-debug.apk > /tmp/godot_export.log 2>&1
+          rc=$?
+          set -e
+          tail -n 60 /tmp/godot_export.log
+          if [ "$rc" -ne 0 ] || [ ! -f build/Deployed-debug.apk ]; then
+            echo "=== ERROR SUMMARY ==="
+            grep -iE 'error|failed|cannot|invalid|preset|keystore|icon' /tmp/godot_export.log | tail -n 30 || true
+            exit 1
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Deployed-debug-apk
           path: build/Deployed-debug.apk
+          if-no-files-found: error
