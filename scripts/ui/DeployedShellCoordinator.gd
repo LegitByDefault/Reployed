@@ -2,6 +2,7 @@ class_name DeployedShellCoordinator
 extends Node
 
 const BEACON_MAGIC := "DEPLOYED_LAN_V1"
+const LOOTED_KEYS_PATH := "user://deployed_looted_keys.json"
 
 signal discovered_hosts_changed(hosts: Array)
 signal encryption_resynced(channel_index: int, key_epoch: int, is_encrypted: bool, has_looted_enemy_key: bool)
@@ -36,6 +37,8 @@ var _is_listening: bool = false
 var _known_peers: Dictionary = {}
 
 func _ready() -> void:
+	load_looted_enemy_keys()
+
 	shell = get_node_or_null(shell_path) as DeployedFrontendShell
 	lobby = get_node_or_null(lobby_path)
 	offers_board = get_node_or_null(offers_board_path) as DeployedOffersBoard
@@ -67,6 +70,7 @@ func _ready() -> void:
 	_on_role_selected(shell.current_role)
 
 func _exit_tree() -> void:
+	save_looted_enemy_keys()
 	_stop_beacons()
 
 func _process(delta: float) -> void:
@@ -77,6 +81,24 @@ func _process(delta: float) -> void:
 		if _beacon_timer >= beacon_interval_sec:
 			_beacon_timer = 0.0
 			_send_host_beacon()
+
+func save_looted_enemy_keys() -> void:
+	var f := FileAccess.open(LOOTED_KEYS_PATH, FileAccess.WRITE)
+	if f == null:
+		return
+	f.store_string(JSON.stringify(looted_enemy_keys, "\t"))
+	f.close()
+
+func load_looted_enemy_keys() -> void:
+	if not FileAccess.file_exists(LOOTED_KEYS_PATH):
+		return
+	var f := FileAccess.open(LOOTED_KEYS_PATH, FileAccess.READ)
+	if f == null:
+		return
+	var parsed: Variant = JSON.parse_string(f.get_as_text())
+	f.close()
+	if parsed is Array:
+		looted_enemy_keys = parsed
 
 func get_discovered_host_ip() -> String:
 	var best_ip := "127.0.0.1"
@@ -97,6 +119,7 @@ func register_looted_enemy_key(key_code: String, source_team_id: int, channel_in
 	for existing in looted_enemy_keys:
 		if existing is Dictionary and str(existing.get("key", "")) == key_code:
 			existing["kept_on_win"] = bool(existing.get("kept_on_win", false)) or keep_on_win
+			save_looted_enemy_keys()
 			return
 	var ch := channel_index if channel_index >= 0 else (radio_system.active_channel if radio_system != null else 0)
 	looted_enemy_keys.append({
@@ -107,6 +130,7 @@ func register_looted_enemy_key(key_code: String, source_team_id: int, channel_in
 		"kept_on_win": keep_on_win,
 		"flagged_as_loot": true,
 	})
+	save_looted_enemy_keys()
 	looted_enemy_key_flagged.emit(key_code, source_team_id, ch)
 
 func has_looted_enemy_key(key_code: String = "") -> bool:
