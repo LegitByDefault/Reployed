@@ -405,7 +405,6 @@ text = "Back"
 [connection signal="pressed" from="Panel/VBox/BackButton" to="." method="_on_back_pressed"]
 EOF
 
-          # Register GraphicsConfig autoload in project.godot if not already present
           if [ -f project.godot ] && ! grep -q 'GraphicsConfig=' project.godot; then
             python3 - <<'PY'
 from pathlib import Path
