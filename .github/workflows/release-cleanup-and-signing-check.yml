@@ -1,0 +1,69 @@
+name: Deployed Release Cleanup & Signing Check
+
+on:
+  workflow_dispatch:
+    inputs:
+      remove_temp_bootstraps:
+        description: "Delete temporary bootstrap workflows from main (true/false)"
+        required: false
+        default: "true"
+      commit_message:
+        description: "Commit message for cleanup"
+        required: false
+        default: "chore: remove temporary bootstrap workflows for release"
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-clean:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Verify release signing secrets are configured
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          set -euo pipefail
+          missing=0
+          for k in ANDROID_KEYSTORE_B64 ANDROID_KEYSTORE_ALIAS ANDROID_KEYSTORE_PASS; do
+            if [ -z "${!k:-}" ]; then
+              echo "MISSING SECRET: $k"
+              missing=1
+            else
+              echo "SECRET OK: $k"
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "::warning::Add missing signing secrets in GitHub Settings -> Secrets and variables -> Actions before signing a release APK."
+          fi
+
+      - name: Prune temporary bootstrap workflows
+        run: |
+          set -euo pipefail
+          if [ "${{ inputs.remove_temp_bootstraps }}" != "true" ]; then
+            echo "Skipping workflow cleanup."
+            exit 0
+          fi
+          rm -f \
+            .github/workflows/auto-bootstrap.yml \
+            .github/workflows/bootstrap-ballistics-optics.yml \
+            .github/workflows/bootstrap-maps-terrain.yml \
+            .github/workflows/bootstrap-integration-qa.yml \
+            .github/workflows/wire-world-integration.yml \
+            .github/workflows/bootstrap-lan-hardening.yml
+          git config user.name "deployed-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No bootstrap workflows to remove."
+            exit 0
+          fi
+          git commit -m "${{ inputs.commit_message }}"
+          git push origin main
