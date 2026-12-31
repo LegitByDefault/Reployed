@@ -1,0 +1,335 @@
+name: Deployed Bootstrap - Remaining Systems
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_message:
+        description: "Commit message for LAN lobby, bot AI, economy, voice router, HUD bridge, and YAML guard"
+        required: false
+        default: "feat: add LAN lobby, bot AI, stash economy, voice router, HUD bridge, and YAML guard"
+
+permissions:
+  contents: write
+
+jobs:
+  generate-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Generate remaining gameplay and tooling scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = {
+              "scripts/network/DeployedLanLobby.gd": """class_name DeployedLanLobby
+          extends Node
+
+          signal lobby_updated(peers: Dictionary)
+          signal match_countdown(seconds_left: int)
+          signal match_starting(seed: int, map_id: String, weather: String)
+
+          const DEFAULT_PORT := 24570
+          const DISCOVERY_PORT := 24571
+
+          var peers_ready: Dictionary = {}
+          var _udp_peer := PacketPeerUDP.new()
+          var _listening: bool = false
+
+          func start_discovery_listener(port: int = DISCOVERY_PORT) -> int:
+          \tif _listening:
+          \t\treturn OK
+          \tvar err := _udp_peer.bind(port)
+          \tif err == OK:
+          \t\t_listening = true
+          \treturn err
+
+          func broadcast_host_beacon(host_name: String, player_count: int, max_players: int = 8, port: int = DISCOVERY_PORT) -> void:
+          \tvar packet := JSON.stringify({
+          \t\t"game": "Deployed",
+          \t\t"host": host_name,
+          \t\t"players": player_count,
+          \t\t"max": max_players,
+          \t\t"game_port": DEFAULT_PORT
+          \t}).to_utf8_buffer()
+          \t_udp_peer.set_broadcast_enabled(true)
+          \t_udp_peer.set_dest_address("255.255.255.255", port)
+          \t_udp_peer.put_packet(packet)
+
+          func poll_beacons() -> Array:
+          \tvar found: Array = []
+          \tif not _listening:
+          \t\treturn found
+          \twhile _udp_peer.get_available_packet_count() > 0:
+          \t\tvar raw := _udp_peer.get_packet().get_string_from_utf8()
+          \t\tvar parsed = JSON.parse_string(raw)
+          \t\tif typeof(parsed) == TYPE_DICTIONARY and parsed.get("game", "") == "Deployed":
+          \t\t\tparsed["ip"] = _udp_peer.get_packet_ip()
+          \t\t\tfound.append(parsed)
+          \treturn found
+
+          @rpc("any_peer", "reliable")
+          func rpc_set_ready(peer_id: int, is_ready: bool) -> void:
+          \tif not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+          \t\treturn
+          \tpeers_ready[peer_id] = is_ready
+          \trpc("rpc_sync_ready_state", peers_ready)
+
+          @rpc("authority", "reliable")
+          func rpc_sync_ready_state(state: Dictionary) -> void:
+          \tpeers_ready = state.duplicate(true)
+          \temit_signal("lobby_updated", peers_ready)
+
+          func host_start_match(map_id: String = "ridge_basin", weather: String = "overcast", countdown_sec: int = 5) -> void:
+          \tif multiplayer.has_multiplayer_peer() and not multiplayer.is_server():
+          \t\treturn
+          \tvar seed := int(Time.get_unix_time_from_system()) ^ randi()
+          \tfor i in range(countdown_sec, 0, -1):
+          \t\temit_signal("match_countdown", i)
+          \trpc("rpc_begin_match", seed, map_id, weather)
+
+          @rpc("authority", "reliable")
+          func rpc_begin_match(seed: int, map_id: String, weather: String) -> void:
+          \temit_signal("match_starting", seed, map_id, weather)
+
+          func stop_discovery() -> void:
+          \tif _listening:
+          \t\t_udp_peer.close()
+          \t\t_listening = false
+          """,
+              "scripts/ai/DeployedBotBrain.gd": """class_name DeployedBotBrain
+          extends Node
+
+          enum State { PATROL, ALERT, ENGAGE, TAKE_COVER, DEAD }
+
+          signal state_changed(new_state: State)
+          signal bot_fired(target_pos: Vector3, weapon_id: String)
+          signal bot_dropped_loot(pos: Vector3, loot: Array)
+
+          @export var sight_range: float = 85.0
+          @export var hearing_range: float = 120.0
+          @export var weapon_id: String = "carbine_556"
+
+          var state: State = State.PATROL
+          var last_known_pos: Vector3 = Vector3.ZERO
+          var _alert_timer: float = 0.0
+          var _loot_table: Array = []
+
+          func set_loot_table(items: Array) -> void:
+          \t_loot_table = items.duplicate(true)
+
+          func hear_gunshot(source_pos: Vector3, distance: float) -> void:
+          \tif state == State.DEAD or distance > hearing_range:
+          \t\treturn
+          \tlast_known_pos = source_pos
+          \t_alert_timer = 8.0
+          \t_transition(State.ALERT)
+
+          func tick(delta: float, self_pos: Vector3, target_pos: Vector3, has_los: bool, hp_ratio: float) -> void:
+          \tif state == State.DEAD:
+          \t\treturn
+          \tif hp_ratio <= 0.0:
+          \t\t_transition(State.DEAD)
+          \t\temit_signal("bot_dropped_loot", self_pos, _loot_table)
+          \t\treturn
+          \tif hp_ratio < 0.35 and has_los:
+          \t\t_transition(State.TAKE_COVER)
+          \t\treturn
+          \tvar dist := self_pos.distance_to(target_pos)
+          \tif has_los and dist <= sight_range:
+          \t\tlast_known_pos = target_pos
+          \t\t_alert_timer = 6.0
+          \t\t_transition(State.ENGAGE)
+          \t\temit_signal("bot_fired", target_pos, weapon_id)
+          \t\treturn
+          \tif _alert_timer > 0.0:
+          \t\t_alert_timer = maxf(0.0, _alert_timer - delta)
+          \t\t_transition(State.ALERT)
+          \telse:
+          \t\t_transition(State.PATROL)
+
+          func _transition(next_state: State) -> void:
+          \tif state == next_state:
+          \t\treturn
+          \tstate = next_state
+          \temit_signal("state_changed", state)
+          """,
+              "scripts/economy/DeployedStashEconomy.gd": """class_name DeployedStashEconomy
+          extends Node
+
+          signal stash_changed(cash: int, item_count: int)
+
+          const STASH_PATH := "user://deployed_stash.json"
+
+          var cash: int = 1500
+          var items: Array = []
+          var active_loadout: Dictionary = {"weapon": "carbine_556", "backpack_tier": 1, "radio_tier": 1}
+
+          func _ready() -> void:
+          \tload_stash()
+
+          func load_stash() -> void:
+          \tif not FileAccess.file_exists(STASH_PATH):
+          \t\tsave_stash()
+          \t\treturn
+          \tvar f := FileAccess.open(STASH_PATH, FileAccess.READ)
+          \tif f == null:
+          \t\treturn
+          \tvar parsed = JSON.parse_string(f.get_as_text())
+          \tf.close()
+          \tif typeof(parsed) == TYPE_DICTIONARY:
+          \t\tcash = int(parsed.get("cash", 1500))
+          \t\titems = parsed.get("items", []).duplicate(true)
+          \t\tactive_loadout = parsed.get("active_loadout", active_loadout).duplicate(true)
+          \temit_signal("stash_changed", cash, items.size())
+
+          func save_stash() -> void:
+          \tvar f := FileAccess.open(STASH_PATH, FileAccess.WRITE)
+          \tif f == null:
+          \t\treturn
+          \tf.store_string(JSON.stringify({
+          \t\t"cash": cash,
+          \t\t"items": items,
+          \t\t"active_loadout": active_loadout
+          \t}, "\t"))
+          \tf.close()
+
+          func buy_item(item_id: String, price: int) -> bool:
+          \tif price < 0 or cash < price:
+          \t\treturn false
+          \tcash -= price
+          \titems.append({"id": item_id, "qty": 1})
+          \tsave_stash()
+          \temit_signal("stash_changed", cash, items.size())
+          \treturn true
+
+          func sell_item(index: int, value: int) -> bool:
+          \tif index < 0 or index >= items.size() or value < 0:
+          \t\treturn false
+          \titems.remove_at(index)
+          \tcash += value
+          \tsave_stash()
+          \temit_signal("stash_changed", cash, items.size())
+          \treturn true
+
+          func add_cash(amount: int) -> void:
+          \tcash = max(0, cash + amount)
+          \tsave_stash()
+          \temit_signal("stash_changed", cash, items.size())
+
+          func store_items(extracted_items: Array) -> void:
+          \tfor it in extracted_items:
+          \t\titems.append(it)
+          \tsave_stash()
+          \temit_signal("stash_changed", cash, items.size())
+
+          func clear_active_loadout() -> void:
+          \tactive_loadout = {"weapon": "", "backpack_tier": 1, "radio_tier": 1}
+          \tsave_stash()
+          """,
+              "scripts/comms/DeployedVoiceRouter.gd": """class_name DeployedVoiceRouter
+          extends Node
+
+          @export var voice_bus_name: String = "Voice"
+          @export var ptt_active: bool = false
+          @export var open_mic: bool = false
+
+          func can_transmit() -> bool:
+          \treturn ptt_active or open_mic
+
+          func apply_link_profile(profile: Dictionary, voice_player: AudioStreamPlayer3D = null) -> void:
+          \tvar mode := str(profile.get("mode", "NONE"))
+          \tvar clarity := clampf(float(profile.get("clarity", 0.0)), 0.0, 1.0)
+          \tvar bus_idx := AudioServer.get_bus_index(voice_bus_name)
+          \tif bus_idx >= 0:
+          \t\tif mode == "NONE" or mode == "OUT_OF_RANGE":
+          \t\t\tAudioServer.set_bus_volume_db(bus_idx, -80.0)
+          \t\telse:
+          \t\t\tvar db := lerpf(-24.0, 0.0, clarity)
+          \t\t\tAudioServer.set_bus_volume_db(bus_idx, db)
+          \tif voice_player:
+          \t\tvoice_player.volume_db = -80.0 if clarity <= 0.01 else lerpf(-26.0, 0.0, clarity)
+          """,
+              "scripts/ui/DeployedHudRuntimeBridge.gd": """class_name DeployedHudRuntimeBridge
+          extends Node
+
+          static func apply_graphics_preset(preset: String) -> void:
+          \tvar vp := Engine.get_main_loop().root.get_viewport() if Engine.get_main_loop() else null
+          \tif vp == null:
+          \t\treturn
+          \tmatch preset.to_lower():
+          \t\t"low":
+          \t\t\tvp.scaling_3d_scale = 0.65
+          \t\t\tRenderingServer.directional_shadow_atlas_set_size(1024, true)
+          \t\t"high":
+          \t\t\tvp.scaling_3d_scale = 1.0
+          \t\t\tRenderingServer.directional_shadow_atlas_set_size(4096, true)
+          \t\t_:
+          \t\t\tvp.scaling_3d_scale = 0.85
+          \t\t\tRenderingServer.directional_shadow_atlas_set_size(2048, true)
+
+          static func compute_bearing_deg(from_pos: Vector3, forward_xz: Vector2, target_pos: Vector3) -> float:
+          \tvar to_target := Vector2(target_pos.x - from_pos.x, target_pos.z - from_pos.z)
+          \tif to_target.length_squared() < 0.0001:
+          \t\treturn 0.0
+          \tvar fwd := forward_xz.normalized()
+          \tvar dir := to_target.normalized()
+          \treturn rad_to_deg(fwd.angle_to(dir))
+
+          static func toggle_log_overlay(tree: SceneTree) -> void:
+          \tif tree == null:
+          \t\treturn
+          \tvar overlay := tree.root.find_child("DeployedLogOverlay", true, false)
+          \tif overlay and overlay.has_method("toggle"):
+          \t\toverlay.call("toggle")
+          """,
+              "scripts/tools/validate_workflows.py": """#!/usr/bin/env python3
+          import glob
+          import sys
+
+          try:
+              import yaml
+          except ImportError:
+              print("PyYAML not installed; skipping parse check.")
+              sys.exit(0)
+
+          failed = 0
+          for path in sorted(glob.glob(".github/workflows/*.yml")):
+              try:
+                  with open(path, "r", encoding="utf-8") as f:
+                      yaml.safe_load(f)
+                  print(f"OK: {path}")
+              except Exception as exc:
+                  print(f"FAIL: {path}: {exc}")
+                  failed += 1
+          sys.exit(1 if failed else 0)
+          """,
+          }
+
+          for rel, content in files.items():
+              p = Path(rel)
+              p.parent.mkdir(parents=True, exist_ok=True)
+              p.write_text(content.replace("          ", ""), encoding="utf-8")
+          PY
+
+      - name: Validate workflow YAML files
+        run: python3 scripts/tools/validate_workflows.py
+
+      - name: Commit remaining systems to main
+        run: |
+          set -euo pipefail
+          git config user.name "deployed-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "${{ inputs.commit_message }}"
+          git push origin main
