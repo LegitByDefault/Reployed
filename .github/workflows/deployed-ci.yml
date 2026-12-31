@@ -22,7 +22,21 @@ jobs:
           test -f scenes/DeployedLobby.tscn
           test -f scenes/DeployedWorldMap.tscn
 
-      - name: Check Godot export templates & import
-        run: |
-          ls -la ~/.local/share/godot/export_templates || true
-          godot --headless --quit --import
+      - name: Import project
+        run: godot --headless --quit --import
+
+  package-bundle:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Zip project snapshot
+        run: tar -czf Deployed-Project-Snapshot.tar.gz --exclude='.git' --exclude='.github' .
+
+      - name: Upload bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Deployed-Project-Snapshot
+          path: Deployed-Project-Snapshot.tar.gz
