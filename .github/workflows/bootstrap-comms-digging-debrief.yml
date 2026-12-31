@@ -1,0 +1,163 @@
+name: Deployed Bootstrap - Comms, Digging & Debrief
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_message:
+        description: "Commit message for radio comms, digging system, and debrief UI"
+        required: false
+        default: "feat: add DeployedRadioComms, DeployedDiggingSystem, and DeployedDebriefScreen"
+
+permissions:
+  contents: write
+
+jobs:
+  generate-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Generate radio comms, digging, and debrief scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = {
+              "scripts/comms/DeployedRadioComms.gd": """class_name DeployedRadioComms
+          extends Node
+
+          enum RadioTier { HT = 1, MANPACK = 2, BASE = 3 }
+
+          const TIER_RANGE := {
+          \tRadioTier.HT: 120.0,
+          \tRadioTier.MANPACK: 420.0,
+          \tRadioTier.BASE: 1200.0
+          }
+          const PROXIMITY_RANGE := 28.0
+
+          @export var active_tier: RadioTier = RadioTier.HT
+          @export var channel: int = 1
+
+          func evaluate_link(distance: float, same_channel: bool, terrain_blocked: bool, other_tier: RadioTier) -> Dictionary:
+          \tif distance <= PROXIMITY_RANGE:
+          \t\treturn {"mode": "PROXIMITY", "clarity": clampf(1.0 - (distance / PROXIMITY_RANGE) * 0.35, 0.4, 1.0), "static": 0.0}
+          \tif not same_channel:
+          \t\treturn {"mode": "NONE", "clarity": 0.0, "static": 1.0}
+          \tvar max_range := minf(float(TIER_RANGE.get(active_tier, 120.0)), float(TIER_RANGE.get(other_tier, 120.0)))
+          \tif terrain_blocked:
+          \t\tmax_range *= 0.45
+          \tif distance > max_range:
+          \t\treturn {"mode": "OUT_OF_RANGE", "clarity": 0.0, "static": 1.0}
+          \tvar ratio := distance / max_range
+          \tvar clarity := clampf(1.0 - (ratio * ratio) - (0.2 if terrain_blocked else 0.0), 0.1, 1.0)
+          \treturn {
+          \t\t"mode": "RADIO",
+          \t\t"clarity": clarity,
+          \t\t"static": clampf(1.0 - clarity, 0.0, 0.9)
+          \t}
+          """,
+              "scripts/gameplay/DeployedDiggingSystem.gd": """class_name DeployedDiggingSystem
+          extends Node
+
+          signal dig_progress(progress: float, stamina: float)
+          signal fortification_ready(kind: String, world_pos: Vector3, cover_height: float)
+
+          @export var max_stamina: float = 100.0
+          @export var drain_per_second: float = 24.0
+          @export var regen_per_second: float = 16.0
+          @export var dig_seconds_foxhole: float = 4.0
+          @export var dig_seconds_trench: float = 8.0
+
+          var stamina: float = 100.0
+          var _progress: float = 0.0
+          var _active_kind: String = "foxhole"
+
+          func set_kind(kind: String) -> void:
+          \tvar k := kind.to_lower()
+          \t_active_kind = "trench" if k == "trench" else "foxhole"
+          \t_progress = 0.0
+
+          func update_digging(delta: float, is_holding_dig: bool, world_pos: Vector3) -> void:
+          \tif not is_holding_dig or stamina <= 1.0:
+          \t\tstamina = minf(max_stamina, stamina + regen_per_second * delta)
+          \t\temit_signal("dig_progress", _progress, stamina)
+          \t\treturn
+          \tvar target_secs := dig_seconds_trench if _active_kind == "trench" else dig_seconds_foxhole
+          \tstamina = maxf(0.0, stamina - drain_per_second * delta)
+          \t_progress = clampf(_progress + (delta / target_secs), 0.0, 1.0)
+          \temit_signal("dig_progress", _progress, stamina)
+          \tif _progress >= 1.0:
+          \t\tvar cover_h := 1.25 if _active_kind == "trench" else 0.85
+          \t\t_progress = 0.0
+          \t\temit_signal("fortification_ready", _active_kind, world_pos, cover_h)
+          """,
+              "scripts/ui/DeployedDebriefScreen.gd": """class_name DeployedDebriefScreen
+          extends CanvasLayer
+
+          signal return_to_lobby_pressed()
+
+          var _panel: PanelContainer
+          var _title: Label
+          var _details: Label
+
+          func _ready() -> void:
+          \tlayer = 90
+          \t_panel = PanelContainer.new()
+          \t_panel.visible = false
+          \t_panel.set_anchors_preset(Control.PRESET_CENTER)
+          \t_panel.custom_minimum_size = Vector2(360, 200)
+          \tadd_child(_panel)
+
+          \tvar vbox := VBoxContainer.new()
+          \t_panel.add_child(vbox)
+
+          \t_title = Label.new()
+          \t_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+          \tvbox.add_child(_title)
+
+          \t_details = Label.new()
+          \t_details.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+          \tvbox.add_child(_details)
+
+          \tvar btn := Button.new()
+          \tbtn.text = "Return to Lobby"
+          \tbtn.pressed.connect(func():
+          \t\t_panel.visible = false
+          \t\temit_signal("return_to_lobby_pressed")
+          \t)
+          \tvbox.add_child(btn)
+
+          func show_summary(summary: Dictionary) -> void:
+          \tvar outcome := str(summary.get("outcome", "KIA"))
+          \t_title.text = "EXTRACTED" if outcome == "EXTRACTED" else "KIA"
+          \t_details.text = "Cash: $%d  |  Items Saved: %d" % [
+          \t\tint(summary.get("cash_gained", 0)),
+          \t\tint(summary.get("item_count", 0))
+          \t]
+          \t_panel.visible = true
+          """,
+          }
+
+          for rel, content in files.items():
+              p = Path(rel)
+              p.parent.mkdir(parents=True, exist_ok=True)
+              p.write_text(content.replace("          ", ""), encoding="utf-8")
+          PY
+
+      - name: Commit comms, digging, and debrief scripts to main
+        run: |
+          set -euo pipefail
+          git config user.name "deployed-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "${{ inputs.commit_message }}"
+          git push origin main
