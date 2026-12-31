@@ -1,0 +1,79 @@
+name: Deployed Wire World Integration
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_message:
+        description: "Commit message for wiring DeployedWorldIntegration"
+        required: false
+        default: "feat: wire DeployedWorldIntegration into DeployedWorldController"
+
+permissions:
+  contents: write
+
+jobs:
+  wire-controller:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Wire DeployedWorldIntegration into DeployedWorldController.gd
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("scripts/world/DeployedWorldController.gd")
+          if not path.exists():
+              raise SystemExit("Missing scripts/world/DeployedWorldController.gd")
+
+          src = path.read_text(encoding="utf-8")
+          hook_marker = "var integration := DeployedWorldIntegration.new()"
+          if hook_marker in src:
+              print("Already wired.")
+              raise SystemExit(0)
+
+          # Backup once before editing
+          bak = Path("scripts/world/DeployedWorldController.gd.bak")
+          if not bak.exists():
+              bak.write_text(src, encoding="utf-8")
+
+          hook_block = (
+              "\tvar integration := DeployedWorldIntegration.new()\n"
+              "\tadd_child(integration)\n"
+              "\tintegration.bind_world(self)\n"
+          )
+
+          lines = src.splitlines(keepends=True)
+          out = []
+          inserted = False
+          for line in lines:
+              out.append(line)
+              if not inserted and line.lstrip().startswith("func _ready("):
+                  inserted = True
+                  # Wait until after any initial blank/comment lines? No, first statement inside _ready is safe
+                  out.append(hook_block)
+
+          if not inserted:
+              out.append("\nfunc _ready() -> void:\n" + hook_block)
+
+          path.write_text("".join(out), encoding="utf-8")
+          print("Wired DeployedWorldIntegration into _ready().")
+          PY
+
+      - name: Commit wired controller to main
+        run: |
+          set -euo pipefail
+          git config user.name "deployed-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "${{ inputs.commit_message }}"
+          git push origin main
