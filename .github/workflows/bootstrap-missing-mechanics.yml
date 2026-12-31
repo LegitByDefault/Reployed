@@ -1,0 +1,196 @@
+name: Deployed Bootstrap - Missing Mechanics
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_message:
+        description: "Commit message for backpack, limb damage, and match flow bundle"
+        required: false
+        default: "feat: add DeployedBackpackSystem, DeployedLimbDamage, and DeployedMatchFlow"
+
+permissions:
+  contents: write
+
+jobs:
+  generate-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Generate missing gameplay mechanics
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = {
+              "scripts/gameplay/DeployedBackpackSystem.gd": """class_name DeployedBackpackSystem
+          extends Node
+
+          enum Tier { LIGHT = 1, TACTICAL = 2, DUFFLE = 3 }
+
+          signal backpack_dropped(world_pos: Vector3, tier: Tier, items: Array)
+          signal backpack_picked_up(tier: Tier, items: Array)
+
+          @export var current_tier: Tier = Tier.LIGHT
+          var stored_items: Array = []
+          var is_dropped: bool = false
+
+          const TIER_CAPACITY := {
+          \tTier.LIGHT: 6,
+          \tTier.TACTICAL: 12,
+          \tTier.DUFFLE: 22
+          }
+
+          const TIER_SPEED_MULT := {
+          \tTier.LIGHT: 1.0,
+          \tTier.TACTICAL: 0.90,
+          \tTier.DUFFLE: 0.76
+          }
+
+          func get_speed_multiplier() -> float:
+          \tif is_dropped:
+          \t\treturn 1.0
+          \treturn float(TIER_SPEED_MULT.get(current_tier, 1.0))
+
+          func get_capacity() -> int:
+          \treturn int(TIER_CAPACITY.get(current_tier, 6))
+
+          func add_item(item: Dictionary) -> bool:
+          \tif stored_items.size() >= get_capacity():
+          \t\treturn false
+          \tstored_items.append(item)
+          \treturn true
+
+          func drop_bag(world_pos: Vector3) -> Dictionary:
+          \tif is_dropped:
+          \t\treturn {}
+          \tis_dropped = true
+          \tvar snapshot := {
+          \t\t"tier": current_tier,
+          \t\t"items": stored_items.duplicate(true),
+          \t\t"pos": world_pos
+          \t}
+          \temit_signal("backpack_dropped", world_pos, current_tier, snapshot["items"])
+          \treturn snapshot
+
+          func pickup_bag(snapshot: Dictionary) -> void:
+          \tcurrent_tier = int(snapshot.get("tier", Tier.LIGHT)) as Tier
+          \tstored_items = snapshot.get("items", []).duplicate(true)
+          \tis_dropped = false
+          \temit_signal("backpack_picked_up", current_tier, stored_items)
+          """,
+              "scripts/combat/DeployedLimbDamage.gd": """class_name DeployedLimbDamage
+          extends Node
+
+          signal limb_damaged(limb: String, hp_left: float)
+          signal mobility_changed(speed_mult: float)
+          signal entity_killed(cause_limb: String)
+
+          @export var head_hp: float = 40.0
+          @export var torso_hp: float = 100.0
+          @export var knees_hp: float = 65.0
+
+          var _is_dead: bool = false
+
+          func apply_hit(limb: String, raw_damage: float) -> void:
+          \tif _is_dead:
+          \t\treturn
+          \tvar key := limb.to_lower()
+          \tmatch key:
+          \t\t"head":
+          \t\t\thead_hp = maxf(0.0, head_hp - raw_damage)
+          \t\t\temit_signal("limb_damaged", "head", head_hp)
+          \t\t\tif head_hp <= 0.0:
+          \t\t\t\t_trigger_death("head")
+          \t\t"knee", "knees":
+          \t\t\tknees_hp = maxf(0.0, knees_hp - raw_damage)
+          \t\t\temit_signal("limb_damaged", "knees", knees_hp)
+          \t\t\temit_signal("mobility_changed", get_mobility_multiplier())
+          \t\t_:
+          \t\t\ttorso_hp = maxf(0.0, torso_hp - raw_damage)
+          \t\t\temit_signal("limb_damaged", "torso", torso_hp)
+          \t\t\tif torso_hp <= 0.0:
+          \t\t\t\t_trigger_death("torso")
+
+          func get_mobility_multiplier() -> float:
+          \tif knees_hp <= 0.0:
+          \t\treturn 0.45
+          \tif knees_hp < 30.0:
+          \t\treturn 0.72
+          \treturn 1.0
+
+          func is_dead() -> bool:
+          \treturn _is_dead
+
+          func _trigger_death(cause_limb: String) -> void:
+          \t_is_dead = true
+          \temit_signal("entity_killed", cause_limb)
+          """,
+              "scripts/gameplay/DeployedMatchFlow.gd": """class_name DeployedMatchFlow
+          extends Node
+
+          signal extract_progress(ratio: float)
+          signal match_extracted(cash_gained: int, item_count: int)
+          signal match_kia()
+
+          @export var extract_hold_seconds: float = 6.0
+
+          var _timer: float = 0.0
+          var _finished: bool = false
+
+          func update_extract(delta: float, inside_pad: bool, loot_items: Array, cash_reward: int = 250) -> void:
+          \tif _finished:
+          \t\treturn
+          \tif not inside_pad:
+          \t\t_timer = maxf(0.0, _timer - delta * 1.5)
+          \t\temit_signal("extract_progress", _timer / extract_hold_seconds)
+          \t\treturn
+          \t_timer += delta
+          \temit_signal("extract_progress", clampf(_timer / extract_hold_seconds, 0.0, 1.0))
+          \tif _timer >= extract_hold_seconds:
+          \t\t_finished = true
+          \t\t_commit_extraction(loot_items, cash_reward)
+
+          func _commit_extraction(loot_items: Array, cash_reward: int) -> void:
+          \tvar stash := get_node_or_null("/root/StashManager")
+          \tif stash:
+          \t\tif stash.has_method("add_cash"):
+          \t\t\tstash.call("add_cash", cash_reward)
+          \t\tif stash.has_method("store_items"):
+          \t\t\tstash.call("store_items", loot_items)
+          \temit_signal("match_extracted", cash_reward, loot_items.size())
+
+          func trigger_kia() -> void:
+          \tif _finished:
+          \t\treturn
+          \t_finished = true
+          \tvar stash := get_node_or_null("/root/StashManager")
+          \tif stash and stash.has_method("clear_active_loadout"):
+          \t\tstash.call("clear_active_loadout")
+          \temit_signal("match_kia")
+          """,
+          }
+
+          for rel, content in files.items():
+              p = Path(rel)
+              p.parent.mkdir(parents=True, exist_ok=True)
+              p.write_text(content.replace("          ", ""), encoding="utf-8")
+          PY
+
+      - name: Commit missing mechanics to main
+        run: |
+          set -euo pipefail
+          git config user.name "deployed-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "${{ inputs.commit_message }}"
+          git push origin main
