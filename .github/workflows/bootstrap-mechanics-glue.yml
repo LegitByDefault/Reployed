@@ -1,0 +1,122 @@
+name: Deployed Bootstrap - Mechanics Glue
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_message:
+        description: "Commit message for loot drops, limb bridge, and match flow glue"
+        required: false
+        default: "feat: wire loot drops, limb damage bridge, and match debrief glue"
+
+permissions:
+  contents: write
+
+jobs:
+  generate-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Generate mechanics glue scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = {
+              "scripts/gameplay/DeployedLootDrop.gd": """class_name DeployedLootDrop
+          extends Area3D
+
+          signal loot_collected(collector_peer_id: int, payload: Dictionary)
+
+          var payload: Dictionary = {}
+          var _claimed: bool = false
+
+          func setup(snapshot: Dictionary) -> void:
+          \tpayload = snapshot.duplicate(true)
+          \t_claimed = false
+
+          func try_collect(peer_id: int) -> Dictionary:
+          \tif _claimed:
+          \t\treturn {}
+          \t_claimed = true
+          \temit_signal("loot_collected", peer_id, payload)
+          \tqueue_free()
+          \treturn payload
+          """,
+              "scripts/combat/DeployedLimbBridge.gd": """class_name DeployedLimbBridge
+          extends Node
+
+          static func apply_ballistic_hit(limb_node: DeployedLimbDamage, hit_zone: String, base_damage: float, armor_pen: float = 1.0) -> Dictionary:
+          \tif limb_node == null:
+          \t\treturn {"applied": false}
+          \tvar zone := hit_zone.to_lower()
+          \tvar mult := 1.0
+          \tmatch zone:
+          \t\t"head":
+          \t\t\tmult = 1.65 * clampf(armor_pen, 0.5, 1.5)
+          \t\t"knee", "knees":
+          \t\t\tmult = 1.15
+          \t\t_:
+          \t\t\tmult = 1.0 * clampf(armor_pen, 0.4, 1.35)
+          \tvar final_dmg := base_damage * mult
+          \tlimb_node.apply_hit(zone, final_dmg)
+          \treturn {
+          \t\t"applied": true,
+          \t\t"zone": zone,
+          \t\t"damage": final_dmg,
+          \t\t"speed_mult": limb_node.get_mobility_multiplier(),
+          \t\t"dead": limb_node.is_dead()
+          \t}
+          """,
+              "scripts/gameplay/DeployedMatchDebriefHook.gd": """class_name DeployedMatchDebriefHook
+          extends Node
+
+          signal debrief_ready(summary: Dictionary)
+
+          func bind_flow(flow: DeployedMatchFlow) -> void:
+          \tif flow == null:
+          \t\treturn
+          \tif not flow.match_extracted.is_connected(_on_extracted):
+          \t\tflow.match_extracted.connect(_on_extracted)
+          \tif not flow.match_kia.is_connected(_on_kia):
+          \t\tflow.match_kia.connect(_on_kia)
+
+          func _on_extracted(cash_gained: int, item_count: int) -> void:
+          \temit_signal("debrief_ready", {
+          \t\t"outcome": "EXTRACTED",
+          \t\t"cash_gained": cash_gained,
+          \t\t"item_count": item_count
+          \t})
+
+          func _on_kia() -> void:
+          \temit_signal("debrief_ready", {
+          \t\t"outcome": "KIA",
+          \t\t"cash_gained": 0,
+          \t\t"item_count": 0
+          \t})
+          """,
+          }
+
+          for rel, content in files.items():
+              p = Path(rel)
+              p.parent.mkdir(parents=True, exist_ok=True)
+              p.write_text(content.replace("          ", ""), encoding="utf-8")
+          PY
+
+      - name: Commit mechanics glue to main
+        run: |
+          set -euo pipefail
+          git config user.name "deployed-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "${{ inputs.commit_message }}"
+          git push origin main
