@@ -13,6 +13,9 @@ var _extract_ratio: float = 0.0
 var _zone_tick: float = 0.0
 
 func _ready() -> void:
+	var integration := DeployedWorldIntegration.new()
+	add_child(integration)
+	integration.bind_world(self)
 	if player:
 		player.limb_damage.player_died.connect(_on_local_player_died)
 	if drop_and_zone:
