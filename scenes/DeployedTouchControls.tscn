@@ -1,0 +1,31 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/DeployedTouchControls.gd" id="1_touch"]
+
+[node name="DeployedTouchControls" type="CanvasLayer"]
+script = ExtResource("1_touch")
+
+[node name="FireButton" type="Button" parent="."]
+offset_left = 1040.0
+offset_top = 440.0
+offset_right = 1230.0
+offset_bottom = 610.0
+text = "FIRE"
+
+[node name="InteractButton" type="Button" parent="."]
+offset_left = 860.0
+offset_top = 520.0
+offset_right = 1015.0
+offset_bottom = 610.0
+text = "USE (E)"
+
+[node name="CamButton" type="Button" parent="."]
+offset_left = 1040.0
+offset_top = 260.0
+offset_right = 1230.0
+offset_bottom = 340.0
+text = "TPP/FPP"
+
+[connection signal="pressed" from="FireButton" to="." method="_on_fire_button_pressed"]
+[connection signal="pressed" from="InteractButton" to="." method="_on_interact_button_pressed"]
+[connection signal="pressed" from="CamButton" to="." method="_on_cam_button_pressed"]
