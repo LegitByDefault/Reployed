@@ -1,0 +1,59 @@
+name: Deployed Verify & Prune Gameplay Bootstraps
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_message:
+        description: "Commit message for cleaning up gameplay bootstrap workflows"
+        required: false
+        default: "chore: verify gameplay scripts and remove bootstrap workflows"
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-prune:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Verify all new gameplay scripts exist
+        run: |
+          set -euo pipefail
+          for f in \
+            scripts/gameplay/DeployedBackpackSystem.gd \
+            scripts/combat/DeployedLimbDamage.gd \
+            scripts/gameplay/DeployedMatchFlow.gd \
+            scripts/gameplay/DeployedLootDrop.gd \
+            scripts/combat/DeployedLimbBridge.gd \
+            scripts/gameplay/DeployedMatchDebriefHook.gd \
+            scripts/comms/DeployedRadioComms.gd \
+            scripts/gameplay/DeployedDiggingSystem.gd \
+            scripts/ui/DeployedDebriefScreen.gd
+          do
+            if [ ! -f "$f" ]; then
+              echo "::error::Missing script: $f"
+              exit 1
+            fi
+            echo "OK: $f"
+          done
+
+      - name: Remove temporary gameplay bootstrap workflows
+        run: |
+          set -euo pipefail
+          rm -f \
+            .github/workflows/bootstrap-missing-mechanics.yml \
+            .github/workflows/bootstrap-mechanics-glue.yml \
+            .github/workflows/bootstrap-comms-digging-debrief.yml
+          git config user.name "deployed-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No bootstrap workflows to remove."
+            exit 0
+          fi
+          git commit -m "${{ inputs.commit_message }}"
+          git push origin main
