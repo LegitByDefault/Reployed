@@ -26,6 +26,7 @@ jobs:
             "scenes/DeployedTouchControls.tscn"
             "scenes/DeployedStashScreen.tscn"
             "scenes/DeployedStoreScreen.tscn"
+            "scenes/DeployedMatchSummary.tscn"
             "scenes/DeployedRadioHud.tscn"
             "scenes/DeployedSupplyCrate.tscn"
             "scenes/DeployedLootCrate.tscn"
@@ -35,6 +36,7 @@ jobs:
             "scripts/comms/DeployedRadioComms.gd"
             "scripts/network/DeployedNetworkManager.gd"
             "scripts/network/DeployedLanDiscovery.gd"
+            "scripts/network/DeployedNetworkSync.gd"
             "scripts/combat/LimbDamageComponent.gd"
             "scripts/combat/DeployedHitboxZone.gd"
             "scripts/combat/DeployedWeaponController.gd"
@@ -56,6 +58,7 @@ jobs:
             "scripts/ui/DeployedStashScreen.gd"
             "scripts/ui/DeployedStoreScreen.gd"
             "scripts/ui/DeployedRadioHud.gd"
+            "scripts/ui/DeployedMatchSummary.gd"
           )
           missing=0
           for f in "${files[@]}"; do
@@ -66,4 +69,5 @@ jobs:
               echo "OK: $f"
             fi
           done
+          grep -nE 'name="Android"|platform="Android"' export_presets.cfg || echo "WARN: No Android preset found in export_presets.cfg"
           exit $missing
