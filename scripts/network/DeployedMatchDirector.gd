@@ -10,7 +10,7 @@ signal match_outcome_applied(peer_id: int, extracted: bool)
 
 @export var bot_fill_target: int = 6
 
-var _respawn_timers: Dictionary = {} # peer_id -> remaining_sec
+var _respawn_timers: Dictionary = {}
 var active_bots: Array[Dictionary] = []
 
 func _process(delta: float) -> void:
