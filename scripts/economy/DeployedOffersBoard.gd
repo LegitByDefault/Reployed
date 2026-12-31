@@ -12,7 +12,6 @@ signal balance_changed(new_balance: int, is_infinite: bool)
 @export var encryption_match_fee: int = 150
 @export var team_key_rotation_fee: int = 400
 
-# Each offer: { id, owner_id, owner_name, type: "buy"|"sell"|"trade", item_id, qty, price, note, active }
 var local_offers: Array = []
 var synced_offers: Array = []
 
