@@ -29,15 +29,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -f export_presets.cfg || { echo "Missing export_presets.cfg"; exit 1; }
-          test -f project.godot || { echo "Missing project.godot"; exit 1; }
-          grep -q 'architectures/arm64-v8a=true' export_presets.cfg || { echo "Missing arm64-v8a=true in export_presets.cfg"; exit 1; }
-          grep -q 'config/icon=' project.godot || { echo "Missing config/icon= in project.godot"; exit 1; }
+          test -f export_presets.cfg || { echo "ERROR: Missing export_presets.cfg"; exit 1; }
+          test -f project.godot || { echo "ERROR: Missing project.godot"; exit 1; }
+          grep -q 'architectures/arm64-v8a=true' export_presets.cfg || { echo "ERROR: Missing architectures/arm64-v8a=true in export_presets.cfg"; exit 1; }
+          grep -q 'config/icon=' project.godot || { echo "ERROR: Missing config/icon= in project.godot"; exit 1; }
 
           if test -f assets/branding/deployed_icon.png; then
-            echo "Found assets/branding/deployed_icon.png"
+            echo "OK: Found assets/branding/deployed_icon.png"
           elif test -f assets/branding/deployed_icon.svg; then
-            echo "Found assets/branding/deployed_icon.svg"
+            echo "OK: Found assets/branding/deployed_icon.svg"
           else
             echo "ERROR: Missing assets/branding/deployed_icon.png and assets/branding/deployed_icon.svg"
             exit 1
@@ -68,7 +68,7 @@ jobs:
               echo "MISSING $repo_path"
               errors=$((errors + 1))
             else
-              echo "FOUND   $repo_path"
+              echo "OK      $repo_path"
             fi
           done <<< "$autoloads"
 
@@ -91,6 +91,7 @@ jobs:
           curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /opt/godot
           BIN=$(find /opt/godot -type f -executable -name 'Godot_*linux*' | head -n 1)
+          test -n "$BIN" || { echo "ERROR: Could not find Godot Linux binary"; exit 1; }
           sudo mv "$BIN" /usr/local/bin/godot
           sudo chmod +x /usr/local/bin/godot
 
