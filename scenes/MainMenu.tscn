@@ -33,28 +33,36 @@ offset_right = 280.0
 offset_bottom = 186.0
 text = "Open Lobby"
 
-[node name="AboutButton" type="Button" parent="."]
+[node name="StashButton" type="Button" parent="."]
 layout_mode = 0
 offset_left = 24.0
 offset_top = 202.0
 offset_right = 280.0
 offset_bottom = 258.0
-text = "About"
+text = "Stash & Crafting"
 
-[node name="HelpButton" type="Button" parent="."]
+[node name="AboutButton" type="Button" parent="."]
 layout_mode = 0
 offset_left = 24.0
 offset_top = 274.0
 offset_right = 280.0
 offset_bottom = 330.0
+text = "About"
+
+[node name="HelpButton" type="Button" parent="."]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 346.0
+offset_right = 280.0
+offset_bottom = 402.0
 text = "Help"
 
 [node name="DevBar" type="HBoxContainer" parent="."]
 layout_mode = 0
 offset_left = 24.0
-offset_top = 350.0
+offset_top = 424.0
 offset_right = 520.0
-offset_bottom = 400.0
+offset_bottom = 474.0
 
 [node name="DevCodeEdit" type="LineEdit" parent="DevBar"]
 layout_mode = 2
@@ -82,6 +90,7 @@ layout_mode = 2
 text = "Close"
 
 [connection signal="pressed" from="OpenLobbyButton" to="." method="_on_open_lobby_pressed"]
+[connection signal="pressed" from="StashButton" to="." method="_on_open_stash_pressed"]
 [connection signal="pressed" from="AboutButton" to="." method="_on_about_pressed"]
 [connection signal="pressed" from="HelpButton" to="." method="_on_help_pressed"]
 [connection signal="pressed" from="DevBar/UnlockDevButton" to="." method="_on_unlock_dev_pressed"]
