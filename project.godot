@@ -15,6 +15,7 @@ GameConfig="*res://scripts/core/GameConfig.gd"
 StashManager="*res://scripts/economy/StashManager.gd"
 NetworkManager="*res://scripts/network/DeployedNetworkManager.gd"
 LanDiscovery="*res://scripts/network/DeployedLanDiscovery.gd"
+CrashLogger="*res://scripts/tools/DeployedCrashLogger.gd"
 
 [rendering]
 renderer/rendering_method="mobile"
