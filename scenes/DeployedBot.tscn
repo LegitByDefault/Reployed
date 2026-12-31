@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/ai/DeployedBotController.gd" id="1_bot"]
 [ext_resource type="Script" path="res://scripts/combat/LimbDamageComponent.gd" id="2_limb"]
@@ -21,7 +21,7 @@ size = Vector3(0.65, 0.75, 0.4)
 [sub_resource type="SphereShape3D" id="SphereShape3D_knee"]
 radius = 0.22
 
-[node name="DeployedBot" type="CharacterBody3D"]
+[node name="DeployedBot" type="CharacterBody3D" groups=["bots"]]
 script = ExtResource("1_bot")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
@@ -31,6 +31,8 @@ shape = SubResource("CapsuleShape3D_body")
 [node name="MeshInstance3D" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
 mesh = SubResource("CapsuleMesh_body")
+
+[node name="NavigationAgent3D" type="NavigationAgent3D" parent="."]
 
 [node name="LimbDamageComponent" type="Node" parent="."]
 script = ExtResource("2_limb")
