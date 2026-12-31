@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GODOT_VERSION: "4.8-stable"
+      ANDROID_HOME: "/usr/local/lib/android/sdk"
+      ANDROID_SDK_ROOT: "/usr/local/lib/android/sdk"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -67,14 +69,19 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
+          echo "=== PRESET CHECK ==="
+          grep -E '^name=|^platform=|^architectures/arm64-v8a=|^launcher_icons/' export_presets.cfg || true
+
           set +e
-          godot --headless --verbose --export-debug "Android" build/Deployed-debug.apk > /tmp/godot_export.log 2>&1
+          godot --headless --export-debug "Android" build/Deployed-debug.apk > /tmp/godot_export.log 2>&1
           rc=$?
           set -e
-          tail -n 60 /tmp/godot_export.log
+
+          echo "=== LAST 40 LINES ==="
+          tail -n 40 /tmp/godot_export.log || true
+
           if [ "$rc" -ne 0 ] || [ ! -f build/Deployed-debug.apk ]; then
-            echo "=== ERROR SUMMARY ==="
-            grep -iE 'error|failed|cannot|invalid|preset|keystore|icon' /tmp/godot_export.log | tail -n 30 || true
+            echo "Export exited with code $rc"
             exit 1
           fi
 
