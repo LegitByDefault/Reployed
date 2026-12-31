@@ -13,19 +13,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: main
 
       - name: Verify release gate scripts and RPC hooks
         run: |
           set -euo pipefail
-          test -f scripts/network/DeployedNetworkSync.gd
-          test -f scripts/comms/DeployedMicPipeline.gd
-          test -f scripts/ui/DeployedConfigScreen.gd
-          test -f scripts/world/DeployedWorldIntegration.gd
-          grep -q "rpc_claim_trade" scripts/network/DeployedNetworkSync.gd
-          grep -q "rpc_sync_zone" scripts/network/DeployedNetworkSync.gd
+          missing=0
+          for f in \
+            "scripts/network/DeployedNetworkSync.gd" \
+            "scripts/comms/DeployedMicPipeline.gd" \
+            "scripts/ui/DeployedConfigScreen.gd" \
+            "scripts/world/DeployedWorldIntegration.gd"
+          do
+            if [ -f "$f" ]; then
+              echo "OK: $f"
+            else
+              echo "MISSING: $f"
+              missing=1
+            fi
+          done
+
+          if [ -f "scripts/network/DeployedNetworkSync.gd" ]; then
+            grep -q "rpc_claim_trade" scripts/network/DeployedNetworkSync.gd || { echo "MISSING RPC: rpc_claim_trade"; missing=1; }
+            grep -q "rpc_sync_zone" scripts/network/DeployedNetworkSync.gd || { echo "MISSING RPC: rpc_sync_zone"; missing=1; }
+          fi
+
+          if [ "$missing" -ne 0 ]; then
+            echo "Release gate failed — see MISSING lines above."
+            exit 1
+          fi
           echo "Release gate verified for ${{ inputs.rc_tag }}."
 
       - name: Package RC snapshot artifact
