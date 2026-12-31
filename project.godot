@@ -3,17 +3,16 @@ config_version=5
 
 [application]
 config/name="Deployed"
-run/main_scene="res://scenes/SplashScreen.tscn"
+run/main_scene="res://scenes/MainMenu.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 boot_splash/bg_color=Color(0.06, 0.07, 0.06, 1)
-boot_splash/image="res://assets/branding/deployed_splash.png"
 boot_splash/fullsize=true
-config/icon="res://assets/branding/deployed_icon.png"
 
 [autoload]
 GameConfig="*res://scripts/core/GameConfig.gd"
-NetworkManager="*res://scripts/network/NetworkManager.gd"
 StashManager="*res://scripts/economy/StashManager.gd"
+NetworkManager="*res://scripts/network/DeployedNetworkManager.gd"
+LanDiscovery="*res://scripts/network/DeployedLanDiscovery.gd"
 
 [rendering]
 renderer/rendering_method="mobile"
