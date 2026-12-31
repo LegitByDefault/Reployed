@@ -1,0 +1,39 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/DeployedMatchSummary.gd" id="1_sum"]
+
+[node name="DeployedMatchSummary" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_sum")
+
+[node name="Panel" type="PanelContainer" parent="."]
+layout_mode = 0
+offset_left = 80.0
+offset_top = 80.0
+offset_right = 880.0
+offset_bottom = 520.0
+
+[node name="VBox" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+
+[node name="TitleLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = "MATCH DEBRIEF"
+
+[node name="StatsLabel" type="Label" parent="Panel/VBox"]
+layout_mode = 2
+text = ""
+
+[node name="OpenStashButton" type="Button" parent="Panel/VBox"]
+layout_mode = 2
+text = "Open Stash"
+
+[node name="MenuButton" type="Button" parent="Panel/VBox"]
+layout_mode = 2
+text = "Main Menu"
+
+[connection signal="pressed" from="Panel/VBox/OpenStashButton" to="." method="_on_open_stash_pressed"]
+[connection signal="pressed" from="Panel/VBox/MenuButton" to="." method="_on_return_menu_pressed"]
