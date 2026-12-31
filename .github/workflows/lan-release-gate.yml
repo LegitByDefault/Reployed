@@ -66,14 +66,31 @@ jobs:
             mv /tmp/tpl_extract/* "$TPL_DIR/"
           fi
 
-      - name: Export APK (unsigned release or debug fallback)
+      - name: Ensure debug keystore exists for Godot export
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore ~/.android/debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Export APK (debug first for RC reliability)
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p rc_bundle build
-          godot --headless --verbose --export-release "Android" build/Deployed-unsigned.apk || \
-          godot --headless --verbose --export-debug "Android" build/Deployed-unsigned.apk
+          godot --headless --verbose --export-debug "Android" build/Deployed-unsigned.apk 2>&1 | tee build/godot-export.log
           test -f build/Deployed-unsigned.apk || { echo "ERROR: Godot export did not produce an APK"; exit 1; }
+          cp build/godot-export.log rc_bundle/godot-export.log
 
       - name: Zipalign and sign APK if release secrets are present
         shell: bash
@@ -86,7 +103,8 @@ jobs:
           set -euo pipefail
           if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ] && [ -n "$KS_KEY_PASS" ]; then
             echo "$KS_B64" | base64 -d > /tmp/release.keystore
-            BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools"/* | sort -V | tail -n 1)
+            BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools"/* 2>/dev/null | sort -V | tail -n 1 || true)
+            test -n "$BUILD_TOOLS" || { echo "ERROR: Android build-tools not found under $ANDROID_HOME"; exit 1; }
             "$BUILD_TOOLS/zipalign" -f -p 4 build/Deployed-unsigned.apk rc_bundle/Deployed-aligned.apk
             "$BUILD_TOOLS/apksigner" sign \
               --ks /tmp/release.keystore \
@@ -98,7 +116,7 @@ jobs:
             rm -f /tmp/release.keystore rc_bundle/Deployed-aligned.apk
             echo "RELEASE_SIGNING=SIGNED" > rc_bundle/signing_status.txt
           else
-            cp build/Deployed-unsigned.apk "rc_bundle/Deployed-${{ inputs.rc_tag }}-unsigned.apk"
+            cp build/Deployed-unsigned.apk "rc_bundle/Deployed-${{ inputs.rc_tag }}-debug.apk"
             echo "RELEASE_SIGNING=PENDING_SECRETS" > rc_bundle/signing_status.txt
           fi
 
