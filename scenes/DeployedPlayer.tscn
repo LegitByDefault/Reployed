@@ -1,8 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/DeployedPlayer.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/inventory/CarrySystem.gd" id="2_carry"]
 [ext_resource type="Script" path="res://scripts/combat/LimbDamageComponent.gd" id="3_limb"]
+[ext_resource type="Script" path="res://scripts/combat/DeployedWeaponController.gd" id="4_weapon"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.4
@@ -29,3 +30,6 @@ script = ExtResource("2_carry")
 
 [node name="LimbDamageComponent" type="Node" parent="."]
 script = ExtResource("3_limb")
+
+[node name="WeaponController" type="Node" parent="."]
+script = ExtResource("4_weapon")
