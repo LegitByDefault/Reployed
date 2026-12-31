@@ -14,7 +14,7 @@ const PAIR_DURATION_SEC := 3.0
 const PAIR_DOT_THRESHOLD := 0.5 # Players roughly facing each other
 
 signal ptt_state_changed(is_transmitting: bool, anim_mode: String)
-signal radio_audio_cue(cue_name: String) # "ptt_start_chht", "ptt_tail", "pair_tick", "pair_done", "key_rotated"
+signal radio_audio_cue(cue_name: String)
 signal channel_changed(channel_index: int)
 signal encryption_state_changed(channel_index: int, is_encrypted: bool)
 signal pair_progress(progress_0_to_1: float)
@@ -27,7 +27,7 @@ signal transmission_received(sender_id: int, channel_index: int, is_garbled: boo
 @export var team_id: int = 0
 
 var encryption_paid_for_match: bool = false
-var active_encryption_key: String = "" # Empty = unencrypted / no key
+var active_encryption_key: String = ""
 var channel_encryption_enabled: Array[bool] = [false, false, false, false, false, false, false, false]
 
 var _is_transmitting: bool = false
