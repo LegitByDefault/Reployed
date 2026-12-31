@@ -31,9 +31,11 @@ jobs:
             "scenes/DeployedSupplyCrate.tscn"
             "scenes/DeployedLootCrate.tscn"
             "scripts/core/GameConfig.gd"
+            "scripts/core/DeployedGraphicsConfig.gd"
             "scripts/economy/StashManager.gd"
             "scripts/economy/DeployedTradeMarket.gd"
             "scripts/comms/DeployedRadioComms.gd"
+            "scripts/comms/DeployedMicPipeline.gd"
             "scripts/network/DeployedNetworkManager.gd"
             "scripts/network/DeployedLanDiscovery.gd"
             "scripts/network/DeployedNetworkSync.gd"
@@ -51,6 +53,8 @@ jobs:
             "scripts/world/DeployedSalvageWreck.gd"
             "scripts/world/DeployedSupplyCrateDrop.gd"
             "scripts/world/DeployedCrateSpawner.gd"
+            "scripts/world/DeployedFortificationSystem.gd"
+            "scripts/world/DeployedStructureBuilder.gd"
             "scripts/crafting/DeployedSalvageCraft.gd"
             "scripts/ui/DeployedMainMenu.gd"
             "scripts/ui/DeployedLobbyController.gd"
@@ -59,6 +63,8 @@ jobs:
             "scripts/ui/DeployedStoreScreen.gd"
             "scripts/ui/DeployedRadioHud.gd"
             "scripts/ui/DeployedMatchSummary.gd"
+            "scripts/ui/DeployedConfigScreen.gd"
+            "scripts/tools/DeployedBootstrapBuilder.gd"
           )
           missing=0
           for f in "${files[@]}"; do
