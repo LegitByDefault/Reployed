@@ -38,3 +38,6 @@ func _on_open_lobby_pressed() -> void:
 
 func _on_open_stash_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/DeployedStashScreen.tscn")
+
+func _on_open_store_pressed() -> void:
+	get_tree().change_scene_to_file("res://scenes/DeployedStoreScreen.tscn")
