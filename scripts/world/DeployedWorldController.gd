@@ -31,7 +31,6 @@ func _process(_delta: float) -> void:
 	]
 
 func _on_carry_changed(speed_mult: float, left_busy: bool, right_busy: bool) -> void:
-	# Apply to your CharacterBody3D movement speed here
 	hud_label.set_meta("carry_speed_mult", speed_mult)
 	hud_label.set_meta("hands_busy", left_busy or right_busy)
 
@@ -51,11 +50,3 @@ func _on_respawn_ready(peer_id: int) -> void:
 	if peer_id == my_id:
 		limb_damage.health = 100.0
 		drop_and_zone.start_drop_plane([my_id])
-
-func finish_win_and_extract(bonus_cash: int = 1000) -> void:
-	if not match_active:
-		return
-	match_active = false
-	var stash := get_node_or_null("/root/StashManager")
-	if stash:
-		stash.on_match_won(extracted_loot, bonus_cash)
