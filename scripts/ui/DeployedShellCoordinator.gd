@@ -4,7 +4,8 @@ extends Node
 const BEACON_MAGIC := "DEPLOYED_LAN_V1"
 
 signal discovered_hosts_changed(hosts: Array)
-signal encryption_resynced(channel_index: int, key_epoch: int, is_encrypted: bool)
+signal encryption_resynced(channel_index: int, key_epoch: int, is_encrypted: bool, has_looted_enemy_key: bool)
+signal looted_enemy_key_flagged(key_code: String, source_team_id: int, channel_index: int)
 
 @export var shell_path: NodePath
 @export var lobby_path: NodePath
@@ -23,6 +24,8 @@ var radio_system: DeployedRadioSystem
 
 var discovered_hosts: Dictionary = {} # ip -> { ip, port, map_id, players, max_players, key_epoch, last_seen }
 var key_epoch: int = 1
+var team_key_code: String = ""
+var looted_enemy_keys: Array = [] # Array of { key, source_team_id, channel_index, epoch, kept_on_win }
 
 var _last_launch_config: Dictionary = {}
 var _beacon_broadcaster := PacketPeerUDP.new()
@@ -42,6 +45,7 @@ func _ready() -> void:
 		push_error("DeployedShellCoordinator: shell_path is not assigned.")
 		return
 
+	shell.bind_coordinator(self)
 	shell.role_selected.connect(_on_role_selected)
 	shell.match_launch_requested.connect(_on_match_launch_requested)
 	shell.encryption_purchase_requested.connect(_on_encryption_purchase_requested)
@@ -85,6 +89,45 @@ func get_discovered_host_ip() -> String:
 			best_seen = seen
 			best_ip = str(ip)
 	return best_ip
+
+func register_looted_enemy_key(key_code: String, source_team_id: int, channel_index: int = -1, keep_on_win: bool = true) -> void:
+	if key_code.is_empty():
+		return
+	var local_team := radio_system.team_id if radio_system != null else 0
+	if source_team_id == local_team or key_code == team_key_code:
+		return
+
+	for existing in looted_enemy_keys:
+		if existing is Dictionary and str(existing.get("key", "")) == key_code:
+			existing["kept_on_win"] = bool(existing.get("kept_on_win", false)) or keep_on_win
+			return
+
+	var ch := channel_index if channel_index >= 0 else (radio_system.active_channel if radio_system != null else 0)
+	var entry := {
+		"key": key_code,
+		"source_team_id": source_team_id,
+		"channel_index": ch,
+		"epoch": key_epoch,
+		"kept_on_win": keep_on_win,
+		"flagged_as_loot": true,
+	}
+	looted_enemy_keys.append(entry)
+	looted_enemy_key_flagged.emit(key_code, source_team_id, ch)
+
+func has_looted_enemy_key(key_code: String = "") -> bool:
+	if looted_enemy_keys.is_empty():
+		return false
+	if key_code.is_empty():
+		return true
+	for entry in looted_enemy_keys:
+		if entry is Dictionary and str(entry.get("key", "")) == key_code:
+			return true
+	return false
+
+func get_shareable_looted_key() -> Dictionary:
+	if looted_enemy_keys.is_empty():
+		return {}
+	return looted_enemy_keys[looted_enemy_keys.size() - 1]
 
 func _start_beacon_listener() -> void:
 	if _is_listening:
@@ -187,8 +230,10 @@ func _on_encryption_purchase_requested(channel_index: int, rotate_key: bool) -> 
 	var code := _generate_key_code(channel_index, rotate_key)
 	if rotate_key or radio_system.active_encryption_key.is_empty():
 		key_epoch += 1
+		team_key_code = code
 		radio_system.rotate_team_key_via_keypad(code)
 	else:
+		team_key_code = radio_system.active_encryption_key
 		radio_system.encryption_paid_for_match = true
 
 	radio_system.enable_channel_encryption(channel_index, true)
@@ -264,20 +309,23 @@ func _rpc_request_encryption_resync(requester_peer_id: int, client_epoch: int) -
 func _sync_peer_encryption_state(peer_id: int) -> void:
 	if radio_system == null:
 		return
-	var team_key := radio_system.active_encryption_key
+	var host_team_id := radio_system.team_id
+	var team_key := team_key_code if not team_key_code.is_empty() else radio_system.active_encryption_key
 	var paid := radio_system.encryption_paid_for_match
 	var channel_states := radio_system.channel_encryption_enabled.duplicate()
 	var active_ch := radio_system.active_channel
-	rpc_id(peer_id, "_rpc_apply_encryption_resync", key_epoch, active_ch, team_key, paid, channel_states)
+	rpc_id(peer_id, "_rpc_apply_encryption_resync", key_epoch, host_team_id, active_ch, team_key, paid, channel_states)
 
 func _broadcast_encryption_state_to_all() -> void:
 	if not multiplayer.has_multiplayer_peer() or not multiplayer.is_server() or radio_system == null:
 		return
-	rpc("_rpc_apply_encryption_resync", key_epoch, radio_system.active_channel, radio_system.active_encryption_key, radio_system.encryption_paid_for_match, radio_system.channel_encryption_enabled.duplicate())
+	var team_key := team_key_code if not team_key_code.is_empty() else radio_system.active_encryption_key
+	rpc("_rpc_apply_encryption_resync", key_epoch, radio_system.team_id, radio_system.active_channel, team_key, radio_system.encryption_paid_for_match, radio_system.channel_encryption_enabled.duplicate())
 
 @rpc("authority", "call_remote", "reliable")
 func _rpc_apply_encryption_resync(
 	server_epoch: int,
+	server_team_id: int,
 	active_ch: int,
 	team_key: String,
 	paid: bool,
@@ -285,10 +333,19 @@ func _rpc_apply_encryption_resync(
 ) -> void:
 	if radio_system == null:
 		return
-	if server_epoch < key_epoch and not radio_system.active_encryption_key.is_empty():
+	if server_epoch < key_epoch and not team_key_code.is_empty():
 		return
 
+	var prev_key := radio_system.active_encryption_key
+	var prev_team_id := radio_system.team_id
+	# Flag any non-matching active key before resyncing the team epoch
+	if not prev_key.is_empty() and not team_key.is_empty() and prev_key != team_key and prev_key != team_key_code:
+		var enemy_team := prev_team_id if prev_team_id != server_team_id else (server_team_id + 1)
+		register_looted_enemy_key(prev_key, enemy_team, active_ch, true)
+
 	key_epoch = server_epoch
+	team_key_code = team_key
+
 	if radio_system.can_encrypt():
 		radio_system.active_encryption_key = team_key
 		radio_system.encryption_paid_for_match = paid
@@ -296,7 +353,7 @@ func _rpc_apply_encryption_resync(
 			radio_system.channel_encryption_enabled[i] = bool(channel_states[i])
 		radio_system.encryption_state_changed.emit(active_ch, bool(radio_system.channel_encryption_enabled[active_ch]))
 
-	encryption_resynced.emit(active_ch, key_epoch, paid and not team_key.is_empty())
+	encryption_resynced.emit(active_ch, key_epoch, paid and not team_key.is_empty(), has_looted_enemy_key())
 
 @rpc("any_peer", "reliable")
 func _rpc_submit_local_offers(incoming_offers: Array) -> void:
