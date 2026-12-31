@@ -1,31 +1,31 @@
-[gd_scene load_steps=2 format=3]
+class_name DeployedTouchControls
+extends CanvasLayer
 
-[ext_resource type="Script" path="res://scripts/ui/DeployedTouchControls.gd" id="1_touch"]
+signal look_delta(delta_vec: Vector2)
+signal interact_pressed
+signal toggle_camera_pressed
+signal fire_pressed
 
-[node name="DeployedTouchControls" type="CanvasLayer"]
-script = ExtResource("1_touch")
+var _look_touch_index: int = -1
+var _last_look_pos: Vector2 = Vector2.ZERO
 
-[node name="FireButton" type="Button" parent="."]
-offset_left = 1040.0
-offset_top = 440.0
-offset_right = 1230.0
-offset_bottom = 610.0
-text = "FIRE"
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		if event.pressed and event.position.x > get_viewport().get_visible_rect().size.x * 0.5 and _look_touch_index == -1:
+			_look_touch_index = event.index
+			_last_look_pos = event.position
+		elif not event.pressed and event.index == _look_touch_index:
+			_look_touch_index = -1
+	elif event is InputEventScreenDrag and event.index == _look_touch_index:
+		var delta := event.position - _last_look_pos
+		_last_look_pos = event.position
+		emit_signal("look_delta", delta)
 
-[node name="InteractButton" type="Button" parent="."]
-offset_left = 860.0
-offset_top = 520.0
-offset_right = 1015.0
-offset_bottom = 610.0
-text = "USE (E)"
+func _on_fire_button_pressed() -> void:
+	emit_signal("fire_pressed")
 
-[node name="CamButton" type="Button" parent="."]
-offset_left = 1040.0
-offset_top = 260.0
-offset_right = 1230.0
-offset_bottom = 340.0
-text = "TPP/FPP"
+func _on_interact_button_pressed() -> void:
+	emit_signal("interact_pressed")
 
-[connection signal="pressed" from="FireButton" to="." method="_on_fire_button_pressed"]
-[connection signal="pressed" from="InteractButton" to="." method="_on_interact_button_pressed"]
-[connection signal="pressed" from="CamButton" to="." method="_on_cam_button_pressed"]
+func _on_cam_button_pressed() -> void:
+	emit_signal("toggle_camera_pressed")
