@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GODOT_VERSION: "4.8-stable"
+      ANDROID_HOME: "/usr/local/lib/android/sdk"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -24,11 +25,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -f project.godot
-          test -f export_presets.cfg
-          test -f scenes/MainMenu.tscn
-          test -f scenes/BattlefieldMain.tscn
-          grep -q 'architectures/arm64-v8a=true' export_presets.cfg
+          test -f project.godot || { echo "ERROR: Missing project.godot"; exit 1; }
+          test -f export_presets.cfg || { echo "ERROR: Missing export_presets.cfg"; exit 1; }
+          test -f scenes/MainMenu.tscn || { echo "ERROR: Missing scenes/MainMenu.tscn"; exit 1; }
+          test -f scenes/BattlefieldMain.tscn || { echo "ERROR: Missing scenes/BattlefieldMain.tscn"; exit 1; }
+          grep -q 'architectures/arm64-v8a=true' export_presets.cfg || { echo "ERROR: Missing arm64-v8a=true in export_presets.cfg"; exit 1; }
+
+          if [ -f assets/branding/deployed_icon.svg ] || [ -f assets/branding/deployed_icon.png ]; then
+            echo "OK: Found deployed_icon"
+          else
+            echo "ERROR: Missing assets/branding/deployed_icon.(svg|png)"
+            exit 1
+          fi
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -36,7 +44,38 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Prepare optional release keystore from secrets
+      - name: Install Godot 4.8 and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}"
+          mkdir -p /opt/godot "$TPL_DIR" /tmp/tpl_extract
+
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /opt/godot
+          BIN=$(find /opt/godot -type f -executable -name 'Godot_*linux*' | head -n 1)
+          test -n "$BIN" || { echo "ERROR: Could not find Godot Linux binary"; exit 1; }
+          sudo mv "$BIN" /usr/local/bin/godot
+          sudo chmod +x /usr/local/bin/godot
+
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.zip
+          unzip -q /tmp/templates.zip -d /tmp/tpl_extract
+          if [ -d /tmp/tpl_extract/templates ]; then
+            mv /tmp/tpl_extract/templates/* "$TPL_DIR/"
+          else
+            mv /tmp/tpl_extract/* "$TPL_DIR/"
+          fi
+
+      - name: Export APK (unsigned release or debug fallback)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p rc_bundle build
+          godot --headless --verbose --export-release "Android" build/Deployed-unsigned.apk || \
+          godot --headless --verbose --export-debug "Android" build/Deployed-unsigned.apk
+          test -f build/Deployed-unsigned.apk || { echo "ERROR: Godot export did not produce an APK"; exit 1; }
+
+      - name: Zipalign and sign APK if release secrets are present
         shell: bash
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -45,13 +84,22 @@ jobs:
           KS_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          mkdir -p rc_bundle
           if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ] && [ -n "$KS_ALIAS" ] && [ -n "$KS_KEY_PASS" ]; then
-            echo "$KS_B64" | base64 -d > rc_bundle/release.keystore
-            echo "RELEASE_SIGNING=READY" > rc_bundle/signing_status.txt
+            echo "$KS_B64" | base64 -d > /tmp/release.keystore
+            BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools"/* | sort -V | tail -n 1)
+            "$BUILD_TOOLS/zipalign" -f -p 4 build/Deployed-unsigned.apk rc_bundle/Deployed-aligned.apk
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks /tmp/release.keystore \
+              --ks-pass "pass:${KS_PASS}" \
+              --ks-key-alias "${KS_ALIAS}" \
+              --key-pass "pass:${KS_KEY_PASS}" \
+              --out "rc_bundle/Deployed-${{ inputs.rc_tag }}.apk" \
+              rc_bundle/Deployed-aligned.apk
+            rm -f /tmp/release.keystore rc_bundle/Deployed-aligned.apk
+            echo "RELEASE_SIGNING=SIGNED" > rc_bundle/signing_status.txt
           else
+            cp build/Deployed-unsigned.apk "rc_bundle/Deployed-${{ inputs.rc_tag }}-unsigned.apk"
             echo "RELEASE_SIGNING=PENDING_SECRETS" > rc_bundle/signing_status.txt
-            echo "No keystore secrets detected; skipping signed APK step."
           fi
 
       - name: Build RC snapshot metadata
@@ -66,9 +114,11 @@ jobs:
           } > rc_bundle/rc_manifest.txt
           cat rc_bundle/rc_manifest.txt
           cat rc_bundle/signing_status.txt
+          ls -lh rc_bundle/
 
       - name: Upload RC snapshot artifact
         uses: actions/upload-artifact@v4
         with:
           name: deployed-rc-${{ inputs.rc_tag }}
           path: rc_bundle/
+          if-no-files-found: error
