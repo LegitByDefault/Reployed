@@ -1,0 +1,365 @@
+name: Deployed Bootstrap - Ballistics, Weapons & Optics
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_message:
+        description: "Commit message for ballistics, weapons, and optics bundle"
+        required: false
+        default: "feat: add DeployedBallistics, DeployedWeaponCatalog, and DeployedOpticsController"
+
+permissions:
+  contents: write
+
+jobs:
+  generate-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Generate ballistics, weapon catalog, and optics modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = {
+              "scripts/combat/DeployedBallistics.gd": """class_name DeployedBallistics
+          extends RefCounted
+
+          enum SurfaceMaterial { FLESH, WOOD, CONCRETE, STEEL, EARTH, GLASS }
+
+          const PENETRATION_POWER := {
+          \t"9x19": 0.25,
+          \t"556x45": 0.68,
+          \t"762x51": 0.92,
+          \t"12ga_buck": 0.20,
+          \t"12ga_slug": 0.58,
+          \t"338_ap": 1.25
+          }
+
+          const SURFACE_RESISTANCE := {
+          \tSurfaceMaterial.FLESH: 0.05,
+          \tSurfaceMaterial.GLASS: 0.08,
+          \tSurfaceMaterial.WOOD: 0.32,
+          \tSurfaceMaterial.EARTH: 0.65,
+          \tSurfaceMaterial.CONCRETE: 0.95,
+          \tSurfaceMaterial.STEEL: 1.35
+          }
+
+          static func classify_collider(collider: Object) -> SurfaceMaterial:
+          \tif collider == null:
+          \t\treturn SurfaceMaterial.EARTH
+          \tif collider.has_method("get_surface_material"):
+          \t\treturn collider.get_surface_material() as SurfaceMaterial
+          \tif collider is Area3D and ("zone_name" in collider):
+          \t\treturn SurfaceMaterial.FLESH
+          \tvar cname := String(collider.name).to_lower()
+          \tif "steel" in cname or "armor" in cname or "wreck" in cname or "bunker" in cname:
+          \t\treturn SurfaceMaterial.STEEL
+          \tif "wood" in cname or "hut" in cname or "crate" in cname:
+          \t\treturn SurfaceMaterial.WOOD
+          \tif "glass" in cname:
+          \t\treturn SurfaceMaterial.GLASS
+          \treturn SurfaceMaterial.CONCRETE
+
+          static func trace_shot(
+          \tworld: World3D,
+          \torigin: Vector3,
+          \tdirection: Vector3,
+          \tbase_damage: float,
+          \tammo_caliber: String,
+          \tmax_range: float = 180.0,
+          \tmax_bounces: int = 2,
+          \texclude_rids: Array[RID] = []
+          ) -> Dictionary:
+          \tvar result := {
+          \t\t"hits": [],
+          \t\t"tracers": [],
+          \t\t"ricocheted": false
+          \t}
+          \tif world == null:
+          \t\treturn result
+
+          \tvar pos := origin
+          \tvar dir := direction.normalized()
+          \tvar energy := float(PENETRATION_POWER.get(ammo_caliber, 0.5))
+          \tvar dmg := base_damage
+          \tvar remaining_range := max_range
+          \tvar excluded := exclude_rids.duplicate()
+
+          \tfor bounce in range(max_bounces + 1):
+          \t\tvar end_pos := pos + dir * remaining_range
+          \t\tvar query := PhysicsRayQueryParameters3D.create(pos, end_pos)
+          \t\tquery.collide_with_areas = true
+          \t\tquery.exclude = excluded
+
+          \t\tvar hit := world.direct_space_state.intersect_ray(query)
+          \t\tif hit.is_empty():
+          \t\t\tresult["tracers"].append({"from": pos, "to": end_pos, "kind": "miss"})
+          \t\t\tbreak
+
+          \t\tvar hit_pos: Vector3 = hit.get("position", end_pos)
+          \t\tvar normal: Vector3 = hit.get("normal", Vector3.UP).normalized()
+          \t\tvar collider: Object = hit.get("collider")
+          \t\tvar traveled := pos.distance_to(hit_pos)
+          \t\tremaining_range = maxf(0.0, remaining_range - traveled)
+          \t\tvar surf := classify_collider(collider)
+
+          \t\tresult["tracers"].append({"from": pos, "to": hit_pos, "kind": "hit"})
+
+          \t\tif collider and collider.has_method("apply_shot"):
+          \t\t\tcollider.apply_shot(dmg, false)
+          \t\t\tresult["hits"].append({"pos": hit_pos, "zone": str(collider.get("zone_name")) if "zone_name" in collider else "limb", "damage": dmg, "bounce": bounce})
+          \t\t\tbreak
+
+          \t\tvar res := float(SURFACE_RESISTANCE.get(surf, 0.8))
+          \t\tvar incidence_deg := rad_to_deg(acos(clampf(absf(dir.dot(normal)), 0.0, 1.0)))
+
+          \t\t# Shallow angle ricochet off hard surfaces
+          \t\tif bounce < max_bounces and surf != SurfaceMaterial.FLESH and incidence_deg > 58.0 and randf() < 0.72:
+          \t\t\tdir = dir.bounce(normal).normalized()
+          \t\t\tdmg *= 0.55
+          \t\t\tenergy *= 0.50
+          \t\t\tpos = hit_pos + normal * 0.04
+          \t\t\tresult["ricocheted"] = true
+          \t\t\tresult["hits"].append({"pos": hit_pos, "zone": "ricochet", "damage": 0.0, "bounce": bounce})
+          \t\t\tcontinue
+
+          \t\t# Penetration check through cover
+          \t\tif bounce < max_bounces and energy > res:
+          \t\t\tenergy -= res
+          \t\t\tdmg *= clampf(0.45 + energy * 0.35, 0.2, 0.85)
+          \t\t\tif collider is CollisionObject3D:
+          \t\t\t\texcluded.append((collider as CollisionObject3D).get_rid())
+          \t\t\tpos = hit_pos + dir * 0.35
+          \t\t\tresult["hits"].append({"pos": hit_pos, "zone": "penetrated", "damage": dmg, "bounce": bounce})
+          \t\t\tcontinue
+
+          \t\tresult["hits"].append({"pos": hit_pos, "zone": "cover_stop", "damage": 0.0, "bounce": bounce})
+          \t\tbreak
+
+          \treturn result
+          """,
+              "scripts/combat/DeployedWeaponCatalog.gd": """class_name DeployedWeaponCatalog
+          extends RefCounted
+
+          const WEAPONS := {
+          \t"m4a1": {
+          \t\t"name": "M4A1 Carbine",
+          \t\t"class": "rifle",
+          \t\t"caliber": "556x45",
+          \t\t"damage": 29.0,
+          \t\t"rpm": 720.0,
+          \t\t"mag_size": 30,
+          \t\t"reload_sec": 1.9,
+          \t\t"range": 160.0,
+          \t\t"base_spread": 0.011,
+          \t\t"recoil_pitch": 0.022,
+          \t\t"recoil_yaw": 0.012,
+          \t\t"suppression_mult": 1.0
+          \t},
+          \t"mp5_sd": {
+          \t\t"name": "MP5-SD",
+          \t\t"class": "smg",
+          \t\t"caliber": "9x19",
+          \t\t"damage": 22.0,
+          \t\t"rpm": 820.0,
+          \t\t"mag_size": 30,
+          \t\t"reload_sec": 1.6,
+          \t\t"range": 85.0,
+          \t\t"base_spread": 0.018,
+          \t\t"recoil_pitch": 0.014,
+          \t\t"recoil_yaw": 0.010,
+          \t\t"suppression_mult": 0.25
+          \t},
+          \t"m870": {
+          \t\t"name": "M870 Breacher",
+          \t\t"class": "shotgun",
+          \t\t"caliber": "12ga_buck",
+          \t\t"damage": 19.0,
+          \t\t"rpm": 95.0,
+          \t\t"mag_size": 7,
+          \t\t"reload_sec": 2.6,
+          \t\t"range": 48.0,
+          \t\t"base_spread": 0.065,
+          \t\t"recoil_pitch": 0.065,
+          \t\t"recoil_yaw": 0.030,
+          \t\t"suppression_mult": 1.0
+          \t},
+          \t"scar_h": {
+          \t\t"name": "SCAR-H Battle Rifle",
+          \t\t"class": "battle_rifle",
+          \t\t"caliber": "762x51",
+          \t\t"damage": 44.0,
+          \t\t"rpm": 560.0,
+          \t\t"mag_size": 20,
+          \t\t"reload_sec": 2.3,
+          \t\t"range": 240.0,
+          \t\t"base_spread": 0.008,
+          \t\t"recoil_pitch": 0.038,
+          \t\t"recoil_yaw": 0.018,
+          \t\t"suppression_mult": 1.0
+          \t},
+          \t"mk18_ap": {
+          \t\t"name": "MRAD .338 Marksman",
+          \t\t"class": "marksman",
+          \t\t"caliber": "338_ap",
+          \t\t"damage": 88.0,
+          \t\t"rpm": 68.0,
+          \t\t"mag_size": 5,
+          \t\t"reload_sec": 3.1,
+          \t\t"range": 420.0,
+          \t\t"base_spread": 0.002,
+          \t\t"recoil_pitch": 0.085,
+          \t\t"recoil_yaw": 0.025,
+          \t\t"suppression_mult": 1.0
+          \t}
+          }
+
+          const ATTACHMENTS := {
+          \t"suppressor": {"spread_mult": 0.92, "recoil_mult": 0.88, "noise_mult": 0.22},
+          \t"compensator": {"spread_mult": 0.90, "recoil_mult": 0.72, "noise_mult": 1.05},
+          \t"holo_1x": {"fov_mult": 0.82, "spread_mult": 0.94},
+          \t"acog_4x": {"fov_mult": 0.42, "spread_mult": 0.85}
+          }
+
+          static func build_loadout(weapon_id: String, attachments: Array = []) -> Dictionary:
+          \tvar base: Dictionary = WEAPONS.get(weapon_id, WEAPONS["m4a1"]).duplicate(true)
+          \tbase["id"] = weapon_id
+          \tbase["attachments"] = attachments.duplicate()
+          \tbase["fov_mult"] = 1.0
+          \tbase["noise_mult"] = float(base.get("suppression_mult", 1.0))
+
+          \tfor att in attachments:
+          \t\tvar mod: Dictionary = ATTACHMENTS.get(String(att), {})
+          \t\tif mod.has("spread_mult"):
+          \t\t\tbase["base_spread"] = float(base["base_spread"]) * float(mod["spread_mult"])
+          \t\tif mod.has("recoil_mult"):
+          \t\t\tbase["recoil_pitch"] = float(base["recoil_pitch"]) * float(mod["recoil_mult"])
+          \t\t\tbase["recoil_yaw"] = float(base["recoil_yaw"]) * float(mod["recoil_mult"])
+          \t\tif mod.has("fov_mult"):
+          \t\t\tbase["fov_mult"] = minf(float(base["fov_mult"]), float(mod["fov_mult"]))
+          \t\tif mod.has("noise_mult"):
+          \t\t\tbase["noise_mult"] = minf(float(base["noise_mult"]), float(mod["noise_mult"]))
+          \treturn base
+          """,
+              "scripts/player/DeployedOpticsController.gd": """class_name DeployedOpticsController
+          extends Node
+
+          enum OpticsMode { OFF, NVG_GREEN, NVG_WHITE, THERMAL }
+
+          signal optics_changed(mode: OpticsMode, flashlight_on: bool, ir_on: bool)
+
+          @export var battery_drain_per_sec: float = 0.65
+          @export var battery_level: float = 100.0
+
+          var mode: OpticsMode = OpticsMode.OFF
+          var flashlight_on: bool = false
+          var ir_illuminator_on: bool = false
+
+          var _overlay: ColorRect
+          var _flashlight: SpotLight3D
+
+          func attach_to_camera(camera: Camera3D, hud_parent: Node = null) -> void:
+          \tif camera == null:
+          \t\treturn
+          \t_flashlight = SpotLight3D.new()
+          \t_flashlight.name = "WeaponFlashlight"
+          \t_flashlight.spot_range = 42.0
+          \t_flashlight.spot_angle = 34.0
+          \t_flashlight.light_energy = 4.2
+          \t_flashlight.visible = false
+          \tcamera.add_child(_flashlight)
+
+          \tif hud_parent:
+          \t\t_overlay = ColorRect.new()
+          \t\t_overlay.name = "OpticsTint"
+          \t\t_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+          \t\t_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+          \t\t_overlay.color = Color(0, 0, 0, 0)
+          \t\thud_parent.add_child(_overlay)
+
+          func cycle_mode() -> void:
+          \tset_mode((int(mode) + 1) % 4 as OpticsMode)
+
+          func set_mode(new_mode: OpticsMode) -> void:
+          \tif new_mode != OpticsMode.OFF and battery_level <= 0.5:
+          \t\tmode = OpticsMode.OFF
+          \telse:
+          \t\tmode = new_mode
+          \t_apply_visuals()
+          \temit_signal("optics_changed", mode, flashlight_on, ir_illuminator_on)
+
+          func toggle_flashlight() -> void:
+          \tflashlight_on = not flashlight_on
+          \t_apply_visuals()
+          \temit_signal("optics_changed", mode, flashlight_on, ir_illuminator_on)
+
+          func toggle_ir_illuminator() -> void:
+          \tir_illuminator_on = not ir_illuminator_on
+          \t_apply_visuals()
+          \temit_signal("optics_changed", mode, flashlight_on, ir_illuminator_on)
+
+          func _process(delta: float) -> void:
+          \tvar active_drain := 0.0
+          \tif mode != OpticsMode.OFF:
+          \t\tactive_drain += battery_drain_per_sec
+          \tif flashlight_on:
+          \t\tactive_drain += battery_drain_per_sec * 0.8
+          \tif ir_illuminator_on:
+          \t\tactive_drain += battery_drain_per_sec * 0.45
+
+          \tif active_drain > 0.0:
+          \t\tbattery_level = maxf(0.0, battery_level - active_drain * delta)
+          \t\tif battery_level <= 0.0:
+          \t\t\tmode = OpticsMode.OFF
+          \t\t\tflashlight_on = false
+          \t\t\tir_illuminator_on = false
+          \t\t\t_apply_visuals()
+
+          func _apply_visuals() -> void:
+          \tif _flashlight:
+          \t\t_flashlight.visible = flashlight_on or (ir_illuminator_on and mode != OpticsMode.OFF)
+          \t\tif ir_illuminator_on and mode != OpticsMode.OFF:
+          \t\t\t_flashlight.light_color = Color(0.55, 1.0, 0.65)
+          \t\t\t_flashlight.light_energy = 6.5
+          \t\telse:
+          \t\t\t_flashlight.light_color = Color(1.0, 0.95, 0.85)
+          \t\t\t_flashlight.light_energy = 4.2
+
+          \tif _overlay:
+          \t\tmatch mode:
+          \t\t\tOpticsMode.OFF:
+          \t\t\t\t_overlay.color = Color(0, 0, 0, 0)
+          \t\t\tOpticsMode.NVG_GREEN:
+          \t\t\t\t_overlay.color = Color(0.08, 0.42, 0.14, 0.28)
+          \t\t\tOpticsMode.NVG_WHITE:
+          \t\t\t\t_overlay.color = Color(0.68, 0.80, 0.88, 0.22)
+          \t\t\tOpticsMode.THERMAL:
+          \t\t\t\t_overlay.color = Color(0.85, 0.35, 0.08, 0.24)
+          """,
+          }
+
+          for rel, content in files.items():
+              p = Path(rel)
+              p.parent.mkdir(parents=True, exist_ok=True)
+              p.write_text(content.replace("          ", ""), encoding="utf-8")
+          PY
+
+      - name: Commit generated files to main
+        run: |
+          set -euo pipefail
+          git config user.name "deployed-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "${{ inputs.commit_message }}"
+          git push origin main
