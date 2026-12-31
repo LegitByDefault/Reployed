@@ -1,7 +1,6 @@
 class_name DeployedBallistics
 extends Node
 
-# Material penetration/ricochet multipliers
 const MATERIAL_TABLE := {
 	"rock":  { "penetration": 0.05, "ricochet_angle_deg": 42.0, "sound": "impact_rock" },
 	"steel": { "penetration": 0.12, "ricochet_angle_deg": 48.0, "sound": "impact_steel" },
@@ -17,7 +16,6 @@ func resolve_impact(hit_pos: Vector3, surface_normal: Vector3, incoming_dir: Vec
 	var props: Dictionary = MATERIAL_TABLE.get(material_key, MATERIAL_TABLE["earth"])
 	var dir_n := incoming_dir.normalized()
 	var norm_n := surface_normal.normalized()
-	# Angle between incoming ray and surface plane
 	var graze_dot := absf(dir_n.dot(norm_n))
 	var incidence_deg := rad_to_deg(acos(clampf(graze_dot, 0.0, 1.0)))
 	var graze_angle_from_surface := 90.0 - incidence_deg
