@@ -65,4 +65,6 @@ jobs:
               echo "OK: $f"
             fi
           done
+          echo "--- Preset check ---"
+          grep -nE 'name="Android"|platform="Android"' export_presets.cfg || echo "WARN: No Android preset found in export_presets.cfg"
           exit $missing
