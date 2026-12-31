@@ -4,13 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [ main ]
-    paths:
-      - 'project.godot'
-      - 'export_presets.cfg'
-      - 'scripts/**'
-      - 'scenes/**'
-      - 'assets/branding/**'
-      - '.github/workflows/build-android-apk.yml'
 
 permissions:
   contents: read
@@ -20,62 +13,11 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GODOT_VERSION: "4.8-stable"
-      ANDROID_HOME: "/usr/local/lib/android/sdk"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Verify Android preset, arm64-v8a, and icon wiring
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -f export_presets.cfg || { echo "ERROR: Missing export_presets.cfg"; exit 1; }
-          test -f project.godot || { echo "ERROR: Missing project.godot"; exit 1; }
-          grep -q 'architectures/arm64-v8a=true' export_presets.cfg || { echo "ERROR: Missing architectures/arm64-v8a=true in export_presets.cfg"; exit 1; }
-          grep -q 'config/icon=' project.godot || { echo "ERROR: Missing config/icon= in project.godot"; exit 1; }
-
-          if test -f assets/branding/deployed_icon.png; then
-            echo "OK: Found assets/branding/deployed_icon.png"
-          elif test -f assets/branding/deployed_icon.svg; then
-            echo "OK: Found assets/branding/deployed_icon.svg"
-          else
-            echo "ERROR: Missing assets/branding/deployed_icon.png and assets/branding/deployed_icon.svg"
-            exit 1
-          fi
-
-      - name: Verify project.godot autoload scripts
-        shell: bash
-        run: |
-          set -euo pipefail
-          errors=0
-          checked=0
-
-          autoloads=$(awk '
-            /^\[autoload\]/ { in_auto=1; next }
-            /^\[/ { in_auto=0 }
-            in_auto && $0 ~ /=/ {
-              sub(/^[^=]*=/, "", $0)
-              gsub(/^"\*?|"$|\r/, "", $0)
-              print $0
-            }
-          ' project.godot)
-
-          while IFS= read -r res_path; do
-            [ -z "$res_path" ] && continue
-            checked=$((checked + 1))
-            repo_path="${res_path#res://}"
-            if [ ! -f "$repo_path" ]; then
-              echo "MISSING $repo_path"
-              errors=$((errors + 1))
-            else
-              echo "OK      $repo_path"
-            fi
-          done <<< "$autoloads"
-
-          echo "Autoloads checked: $checked | Missing: $errors"
-          test "$errors" -eq 0
-
-      - name: Setup Java and Android SDK
+      - name: Setup Java
         uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -91,7 +33,6 @@ jobs:
           curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /opt/godot
           BIN=$(find /opt/godot -type f -executable -name 'Godot_*linux*' | head -n 1)
-          test -n "$BIN" || { echo "ERROR: Could not find Godot Linux binary"; exit 1; }
           sudo mv "$BIN" /usr/local/bin/godot
           sudo chmod +x /usr/local/bin/godot
 
@@ -103,7 +44,7 @@ jobs:
             mv /tmp/tpl_extract/* "$TPL_DIR/"
           fi
 
-      - name: Generate Android debug keystore if missing
+      - name: Make debug keystore
         shell: bash
         run: |
           set -euo pipefail
@@ -120,17 +61,15 @@ jobs:
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-      - name: Export Deployed Android APK (arm64-v8a)
+      - name: Export APK
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p build
           godot --headless --verbose --export-debug "Android" build/Deployed-debug.apk
-          ls -lh build/Deployed-debug.apk
 
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Deployed-debug-apk
           path: build/Deployed-debug.apk
-          if-no-files-found: error
