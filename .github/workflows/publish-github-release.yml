@@ -1,0 +1,44 @@
+name: Deployed Publish GitHub Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: "Release tag to create/publish (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+      apk_path:
+        description: "Path to the exported APK relative to repo root"
+        required: true
+        default: "build/Deployed-release.apk"
+
+permissions:
+  contents: write
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Verify APK artifact exists
+        run: |
+          set -euo pipefail
+          if [ ! -f "${{ inputs.apk_path }}" ]; then
+            echo "::error::APK not found at ${{ inputs.apk_path }}. Export or download it into build/ first."
+            exit 1
+          fi
+          ls -lh "${{ inputs.apk_path }}"
+
+      - name: Create GitHub Release and attach APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "${{ inputs.version_tag }}" "${{ inputs.apk_path }}" \
+            --title "Deployed ${{ inputs.version_tag }}" \
+            --notes "Release candidate build verified via Deployed LAN Release Gate." \
+            --latest
