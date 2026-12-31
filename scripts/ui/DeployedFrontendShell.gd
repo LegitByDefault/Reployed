@@ -45,24 +45,20 @@ func bind_coordinator(coordinator: DeployedShellCoordinator) -> void:
 		return
 	if not coordinator.discovered_hosts_changed.is_connected(set_discovered_hosts):
 		coordinator.discovered_hosts_changed.connect(set_discovered_hosts)
-	if not lan_join_requested.is_connected(func(ip: String, port: int):
-		coordinator.default_lan_port = port
-		if coordinator.lobby != null and coordinator.lobby.has_method("join_game"):
-			coordinator.lobby.call("join_game", ip, port)
-		else:
-			var peer := ENetMultiplayerPeer.new()
-			if peer.create_client(ip, port) == OK:
-				multiplayer.multiplayer_peer = peer
-	):
-		lan_join_requested.connect(func(ip: String, port: int):
-			coordinator.default_lan_port = port
-			if coordinator.lobby != null and coordinator.lobby.has_method("join_game"):
-				coordinator.lobby.call("join_game", ip, port)
-			else:
-				var peer := ENetMultiplayerPeer.new()
-				if peer.create_client(ip, port) == OK:
-					multiplayer.multiplayer_peer = peer
-		)
+	if not lan_join_requested.is_connected(_on_coordinator_join_lan):
+		lan_join_requested.connect(_on_coordinator_join_lan)
+
+func _on_coordinator_join_lan(ip: String, port: int) -> void:
+	var coord := get_parent().get_parent().get_node_or_null("Coordinator") as DeployedShellCoordinator
+	if coord == null:
+		return
+	coord.default_lan_port = port
+	if coord.lobby != null and coord.lobby.has_method("join_game"):
+		coord.lobby.call("join_game", ip, port)
+	else:
+		var peer := ENetMultiplayerPeer.new()
+		if peer.create_client(ip, port) == OK:
+			multiplayer.multiplayer_peer = peer
 
 func set_discovered_hosts(hosts: Array) -> void:
 	_discovered_rooms = hosts.duplicate(true)
@@ -73,13 +69,14 @@ func set_discovered_hosts(hosts: Array) -> void:
 		if not (entry is Dictionary):
 			continue
 		var d: Dictionary = entry
-		var ip := str(d.get("ip", "0.0.0.0"))
-		var port := int(d.get("port", default_lan_port))
-		var map_id := str(d.get("map_id", default_map_id))
-		var players := int(d.get("players", 1))
-		var cap_players := int(d.get("max_players", max_lan_players))
-		var epoch := int(d.get("key_epoch", 1))
-		_rooms_list.add_item("%s:%d | %s | %d/%d | Key v%d" % [ip, port, map_id, players, cap_players, epoch])
+		_rooms_list.add_item("%s:%d | %s | %d/%d | Key v%d" % [
+			str(d.get("ip", "0.0.0.0")),
+			int(d.get("port", default_lan_port)),
+			str(d.get("map_id", default_map_id)),
+			int(d.get("players", 1)),
+			int(d.get("max_players", max_lan_players)),
+			int(d.get("key_epoch", 1)),
+		])
 
 func get_selected_or_manual_host() -> Dictionary:
 	var selected := _rooms_list.get_selected_items() if _rooms_list != null else PackedInt32Array()
@@ -134,7 +131,7 @@ func _build_ui() -> void:
 	title_box.add_child(title)
 
 	_status_label = Label.new()
-	_status_label.text = "Role: PLAYER | LAN Cap: 10 | Checking icon wiring..."
+	_status_label.text = "Role: PLAYER | LAN Cap: 10"
 	title_box.add_child(_status_label)
 
 	_cash_label = Label.new()
@@ -149,7 +146,7 @@ func _build_ui() -> void:
 	role_bar.add_child(_make_btn("DEV (∞ CASH)", func(): _apply_role(AccessRole.DEV_INFINITE)))
 	role_bar.add_child(_make_btn("PLAYER", func(): _apply_role(AccessRole.PLAYER)))
 	role_bar.add_child(_make_btn("HOST LAN", func(): _apply_role(AccessRole.HOST_LAN)))
-	role_bar.add_child(_make_btn("JOIN LAN", func(): _on_join_lan_pressed()))
+	role_bar.add_child(_make_btn("JOIN LAN", _on_join_lan_pressed))
 
 	var launch_btn := _make_btn("LAUNCH MATCH", _on_launch_pressed)
 	launch_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -181,25 +178,18 @@ func _build_lan_tab() -> Control:
 	_ip_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ip_input.text_changed.connect(func(new_text: String): manual_host_ip = new_text.strip_edges())
 	manual_row.add_child(_ip_input)
-
 	manual_row.add_child(_make_btn("Connect IP", _on_join_lan_pressed))
-
-	var rooms_label := Label.new()
-	rooms_label.text = "Discovered Wi-Fi Hosts (UDP Beacon)"
-	panel.add_child(rooms_label)
 
 	_rooms_list = ItemList.new()
 	_rooms_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_rooms_list.item_selected.connect(func(idx: int):
 		if idx >= 0 and idx < _discovered_rooms.size():
-			var d: Dictionary = _discovered_rooms[idx]
-			manual_host_ip = str(d.get("ip", ""))
+			manual_host_ip = str(_discovered_rooms[idx].get("ip", ""))
 			if _ip_input != null:
 				_ip_input.text = manual_host_ip
 	)
 	_rooms_list.item_activated.connect(func(_idx: int): _on_join_lan_pressed())
 	panel.add_child(_rooms_list)
-
 	return panel
 
 func _build_loadout_tab() -> Control:
@@ -224,7 +214,6 @@ func _build_loadout_tab() -> Control:
 			selected_radio_tier = r
 			_update_status_line()
 		))
-
 	return panel
 
 func _build_caches_tab() -> Control:
@@ -274,10 +263,9 @@ func _build_help_tab() -> Control:
 	txt.name = "Help"
 	txt.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	txt.text = (
-		"[b]Roles:[/b] DEV gives infinite cash; HOST LAN runs authoritative Wi-Fi lobby (up to 10 players); solo hosts parachute in.\n"
-		"[b]Radios:[/b] 8 channels. Basic FRS cannot encrypt. HT/Manpack/Base encrypt when paid per match.\n"
-		"[b]Key Stealing & Pairing:[/b] Loot an enemy encrypted radio, stand within 3 ft facing a teammate for 3s to pair.\n"
-		"[b]Stealth & Mines:[/b] Foxholes, trenches, and landmines show disturbed soil; yell in mic to boost proximity radius."
+		"DEV = infinite cash. HOST LAN = host up to 10 players. JOIN LAN = pick a room or type an IP.\n"
+		"Basic FRS cannot encrypt. HT/Manpack/Base encrypt per match. Pair within 3 ft facing for 3s.\n"
+		"Disturbed soil marks mines/trenches. Louder mic = bigger voice range."
 	)
 	return txt
 
@@ -289,9 +277,8 @@ func _apply_role(role: AccessRole) -> void:
 	role_selected.emit(role)
 
 func _update_status_line() -> void:
-	var role_name := AccessRole.keys()[current_role]
 	_status_label.text = "Role: %s | Weapon: %s | Radio: %s | CH %d" % [
-		role_name, selected_weapon, selected_radio_tier, active_channel
+		AccessRole.keys()[current_role], selected_weapon, selected_radio_tier, active_channel
 	]
 
 func _refresh_branding_status() -> void:
