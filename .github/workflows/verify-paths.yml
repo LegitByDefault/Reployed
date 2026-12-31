@@ -11,12 +11,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Check referenced .gd, .tscn, and branding files exist
         shell: bash
         run: |
           set -euo pipefail
+
+          ls -la
+          ls -la assets/branding 2>/dev/null || true
 
           missing=0
           checked=0
@@ -35,6 +38,16 @@ jobs:
               scenes/MainMenu.tscn scenes/BattlefieldMain.tscn project.godot \
               | sort -u
           )
+
+          if [ ! -f export_presets.cfg ]; then
+            echo "MISSING export_presets.cfg"
+            missing=$((missing + 1))
+          elif ! grep -q 'architectures/arm64-v8a=true' export_presets.cfg; then
+            echo "MISSING architectures/arm64-v8a=true in export_presets.cfg"
+            missing=$((missing + 1))
+          else
+            echo "OK      export_presets.cfg (arm64-v8a=true)"
+          fi
 
           echo "Checked: $checked | Missing: $missing"
           test "$missing" -eq 0
