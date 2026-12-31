@@ -1,0 +1,35 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/DeployedWorldController.gd" id="1_world"]
+[ext_resource type="Script" path="res://scripts/world/DeployedDropAndZone.gd" id="2_drop"]
+[ext_resource type="Script" path="res://scripts/inventory/CarrySystem.gd" id="3_carry"]
+[ext_resource type="Script" path="res://scripts/combat/LimbDamageComponent.gd" id="4_limb"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(1200, 2, 1200)
+
+[node name="DeployedWorldMap" type="Node3D"]
+script = ExtResource("1_world")
+
+[node name="DropAndZone" type="Node3D" parent="."]
+script = ExtResource("2_drop")
+
+[node name="CarrySystem" type="Node" parent="."]
+script = ExtResource("3_carry")
+
+[node name="LimbDamageComponent" type="Node" parent="."]
+script = ExtResource("4_limb")
+
+[node name="FloorBody" type="StaticBody3D" parent="."]
+
+[node name="FloorShape" type="CollisionShape3D" parent="FloorBody"]
+shape = SubResource("BoxShape3D_floor")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="StatusLabel" type="Label" parent="HUD"]
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 680.0
+offset_bottom = 72.0
+text = "Deploying..."
