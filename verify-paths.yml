@@ -1,0 +1,62 @@
+name: Verify Scene & Script Paths
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify-paths:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Check referenced .gd, .tscn, and branding files exist
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          missing=0
+          checked=0
+
+          for f in project.godot scenes/MainMenu.tscn scenes/BattlefieldMain.tscn; do
+            if [ ! -f "$f" ]; then
+              echo "MISSING $f"
+              missing=$((missing + 1))
+            fi
+          done
+
+          while IFS= read -r res_path; do
+            [ -z "$res_path" ] && continue
+            checked=$((checked + 1))
+            repo_path="${res_path#res://}"
+            if [ "$repo_path" = "assets/branding/deployed_icon.png" ] && [ ! -f "$repo_path" ] && [ -f "assets/branding/deployed_icon.svg" ]; then
+              echo "OK      assets/branding/deployed_icon.svg (fallback for .png ref)"
+              continue
+            fi
+            if [ -f "$repo_path" ]; then
+              echo "OK      $repo_path"
+            else
+              echo "MISSING $repo_path"
+              missing=$((missing + 1))
+            fi
+          done < <(
+            grep -hoE 'res://[^"[:space:]]+\.(gd|tscn|png|svg|tres)' \
+              project.godot scenes/MainMenu.tscn scenes/BattlefieldMain.tscn 2>/dev/null \
+              | sort -u
+          )
+
+          if [ ! -f export_presets.cfg ]; then
+            echo "MISSING export_presets.cfg"
+            missing=$((missing + 1))
+          elif ! grep -q 'architectures/arm64-v8a=true' export_presets.cfg; then
+            echo "MISSING architectures/arm64-v8a=true in export_presets.cfg"
+            missing=$((missing + 1))
+          else
+            echo "OK      export_presets.cfg (arm64-v8a=true)"
+          fi
+
+          echo "Checked: $checked | Missing: $missing"
+          test "$missing" -eq 0
