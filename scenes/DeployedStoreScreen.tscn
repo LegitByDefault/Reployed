@@ -1,0 +1,51 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/DeployedStoreScreen.gd" id="1_store"]
+
+[node name="DeployedStoreScreen" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_store")
+
+[node name="TopBar" type="HBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 24.0
+offset_right = 760.0
+offset_bottom = 72.0
+
+[node name="CashLabel" type="Label" parent="TopBar"]
+layout_mode = 2
+text = "Cash: $2500"
+
+[node name="BackButton" type="Button" parent="TopBar"]
+layout_mode = 2
+text = "Back"
+
+[node name="Content" type="VBoxContainer" parent="."]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 92.0
+offset_right = 680.0
+offset_bottom = 480.0
+
+[node name="CatalogList" type="ItemList" parent="Content"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="BuyButton" type="Button" parent="Content"]
+layout_mode = 2
+text = "Buy Selected"
+
+[node name="StatusLabel" type="Label" parent="."]
+layout_mode = 0
+offset_left = 24.0
+offset_top = 500.0
+offset_right = 680.0
+offset_bottom = 540.0
+text = "Ready"
+
+[connection signal="pressed" from="TopBar/BackButton" to="." method="_on_back_pressed"]
+[connection signal="pressed" from="Content/BuyButton" to="." method="_on_buy_pressed"]
