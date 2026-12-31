@@ -41,6 +41,7 @@ jobs:
             "scripts/world/DeployedDropAndZone.gd"
             "scripts/world/DeployedWorldController.gd"
             "scripts/world/DeployedInfrastructureNode.gd"
+            "scripts/world/DeployedExtractionZone.gd"
             "scripts/world/DeployedSupplyCrateDrop.gd"
             "scripts/world/DeployedCrateSpawner.gd"
             "scripts/crafting/DeployedSalvageCraft.gd"
@@ -48,6 +49,7 @@ jobs:
             "scripts/ui/DeployedLobbyController.gd"
             "scripts/ui/DeployedTouchControls.gd"
             "scripts/ui/DeployedStashScreen.gd"
+            "scripts/ui/DeployedRadioHud.gd"
           )
           missing=0
           for f in "${files[@]}"; do
