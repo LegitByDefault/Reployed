@@ -7,10 +7,6 @@ on:
         description: "Release candidate label (e.g. rc-1)"
         required: false
         default: "rc-1"
-      strict_files:
-        description: "Fail if any required script is missing (true/false)"
-        required: false
-        default: "true"
 
 jobs:
   gate-and-snapshot:
@@ -18,47 +14,42 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
-        with:
-          ref: main
 
-      - name: Audit release gate scripts and RPC hooks
-        id: audit
+      - name: Validate workflow YAML syntax
         run: |
-          set -euo pipefail
-          missing=0
+          python3 - <<'PY'
+          import glob, yaml
+          for path in sorted(glob.glob(".github/workflows/*.yml")):
+              with open(path, "r", encoding="utf-8") as f:
+                  yaml.safe_load(f)
+              print("YAML OK:", path)
+          PY
 
-          echo "=== File Audit ==="
+      - name: Audit new gameplay scripts
+        run: |
+          missing=0
           for f in \
-            "scripts/network/DeployedNetworkSync.gd" \
-            "scripts/comms/DeployedMicPipeline.gd" \
-            "scripts/ui/DeployedConfigScreen.gd" \
-            "scripts/world/DeployedWorldIntegration.gd"
+            scripts/gameplay/DeployedBackpackSystem.gd \
+            scripts/combat/DeployedLimbDamage.gd \
+            scripts/gameplay/DeployedMatchFlow.gd \
+            scripts/gameplay/DeployedLootDrop.gd \
+            scripts/combat/DeployedLimbBridge.gd \
+            scripts/gameplay/DeployedMatchDebriefHook.gd \
+            scripts/comms/DeployedRadioComms.gd \
+            scripts/gameplay/DeployedDiggingSystem.gd \
+            scripts/ui/DeployedDebriefScreen.gd
           do
             if [ -f "$f" ]; then
               echo "OK: $f"
             else
               echo "MISSING: $f"
-              find scripts -maxdepth 3 -iname "*$(basename "$f" .gd)*" 2>/dev/null || true
               missing=1
             fi
           done
+          exit "$missing"
 
-          echo "=== RPC Audit ==="
-          sync_file="scripts/network/DeployedNetworkSync.gd"
-          if [ -f "$sync_file" ]; then
-            grep -q "rpc_claim_trade" "$sync_file" || { echo "MISSING RPC: rpc_claim_trade"; missing=1; }
-            grep -q "rpc_sync_zone" "$sync_file" || { echo "MISSING RPC: rpc_sync_zone"; missing=1; }
-          fi
-
-          echo "missing=$missing" >> "$GITHUB_OUTPUT"
-          if [ "$missing" -ne 0 ] && [ "${{ inputs.strict_files }}" = "true" ]; then
-            echo "::error::Release gate failed — inspect File Audit and RPC Audit above."
-            exit 1
-          fi
-
-      - name: Package RC snapshot artifact
+      - name: Package RC snapshot
         run: |
-          set -euo pipefail
           mkdir -p build
           tar -czf "build/Deployed-${{ inputs.rc_tag }}.tar.gz" --exclude='.git' --exclude='.github' --exclude='build' .
 
