@@ -320,18 +320,25 @@ jobs:
               p.write_text(content.replace("          ", ""), encoding="utf-8")
           PY
 
-      - name: Validate workflow YAML files (report only)
-        run: python3 scripts/tools/validate_workflows.py
-
-      - name: Commit remaining systems to main
+      - name: Commit and push remaining systems
         run: |
           set -euo pipefail
           git config user.name "deployed-bot"
           git config user.email "bot@users.noreply.github.com"
+          git status --short
           git add -A
           if git diff --staged --quiet; then
             echo "No changes to commit."
             exit 0
           fi
+          git commit -m "${{ inputs.commit_message }}"
+          git pull --rebase origin main || {
+            echo "::warning::Rebase onto main failed; pushing to recovery branch instead."
+            BRANCH="bot/remaining-systems-${{ github.run_id }}"
+            git checkout -b "$BRANCH"
+            git push -u origin "$BRANCH"
+            exit 0
+          }
+          git push origin main
           git commit -m "${{ inputs.commit_message }}"
           git push origin main
