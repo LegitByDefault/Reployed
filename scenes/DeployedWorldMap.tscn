@@ -1,29 +1,62 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/DeployedWorldController.gd" id="1_world"]
 [ext_resource type="Script" path="res://scripts/world/DeployedDropAndZone.gd" id="2_drop"]
-[ext_resource type="Script" path="res://scripts/inventory/CarrySystem.gd" id="3_carry"]
-[ext_resource type="Script" path="res://scripts/combat/LimbDamageComponent.gd" id="4_limb"]
+[ext_resource type="PackedScene" path="res://scenes/DeployedPlayer.tscn" id="3_player"]
+[ext_resource type="Script" path="res://scripts/world/DeployedInfrastructureNode.gd" id="4_infra"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
 size = Vector3(1200, 2, 1200)
 
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(1200, 2, 1200)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gen"]
+size = Vector3(1.6, 1.2, 1.0)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ant"]
+size = Vector3(0.4, 4.5, 0.4)
+
 [node name="DeployedWorldMap" type="Node3D"]
 script = ExtResource("1_world")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.866, -0.354, 0.354, 0, 0.707, 0.707, -0.5, -0.612, 0.612, 0, 20, 0)
+shadow_enabled = true
 
 [node name="DropAndZone" type="Node3D" parent="."]
 script = ExtResource("2_drop")
 
-[node name="CarrySystem" type="Node" parent="."]
-script = ExtResource("3_carry")
-
-[node name="LimbDamageComponent" type="Node" parent="."]
-script = ExtResource("4_limb")
-
 [node name="FloorBody" type="StaticBody3D" parent="."]
+position = Vector3(0, -1, 0)
 
 [node name="FloorShape" type="CollisionShape3D" parent="FloorBody"]
 shape = SubResource("BoxShape3D_floor")
+
+[node name="FloorMesh" type="MeshInstance3D" parent="FloorBody"]
+mesh = SubResource("BoxMesh_floor")
+
+[node name="Player" parent="." instance=ExtResource("3_player")]
+position = Vector3(0, 1.5, 0)
+
+[node name="GeneratorNode" type="Node3D" parent="."]
+position = Vector3(6, 0.6, -8)
+script = ExtResource("4_infra")
+node_type = 0
+wire_required_meters = 5.0
+requires_fuel = true
+
+[node name="Mesh" type="MeshInstance3D" parent="GeneratorNode"]
+mesh = SubResource("BoxMesh_gen")
+
+[node name="RoofAntennaNode" type="Node3D" parent="."]
+position = Vector3(-6, 2.25, -10)
+script = ExtResource("4_infra")
+node_type = 1
+wire_required_meters = 8.0
+
+[node name="Mesh" type="MeshInstance3D" parent="RoofAntennaNode"]
+mesh = SubResource("BoxMesh_ant")
 
 [node name="HUD" type="CanvasLayer" parent="."]
 
@@ -32,4 +65,4 @@ offset_left = 24.0
 offset_top = 24.0
 offset_right = 680.0
 offset_bottom = 72.0
-text = "Deploying..."
+text = "Deployed — WASD move | V toggle TPP/FPP | E interact"
