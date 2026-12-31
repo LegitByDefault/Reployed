@@ -1,0 +1,100 @@
+name: Deployed Bootstrap - LAN Hardening
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit_message:
+        description: "Commit message for LAN reconnect and trade-lock hardening"
+        required: false
+        default: "feat: add DeployedReconnectSync and atomic trade claim lock"
+
+permissions:
+  contents: write
+
+jobs:
+  generate-and-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: main
+
+      - name: Generate DeployedReconnectSync.gd and patch DeployedNetworkSync.gd
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+
+          reconnect = Path("scripts/network/DeployedReconnectSync.gd")
+          reconnect.parent.mkdir(parents=True, exist_ok=True)
+          reconnect.write_text("""class_name DeployedReconnectSync
+          extends Node
+
+          signal state_snapshot_received(snapshot: Dictionary)
+
+          var _claimed_trades: Dictionary = {}
+
+          @rpc("authority", "reliable")
+          func rpc_push_full_state(snapshot: Dictionary) -> void:
+          \temit_signal("state_snapshot_received", snapshot)
+
+          @rpc("any_peer", "reliable")
+          func rpc_request_reconnect_state(peer_id: int) -> void:
+          \tif not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+          \t\treturn
+          \tvar world := get_tree().current_scene
+          \tvar snap := {
+          \t\t"zone_center": Vector3.ZERO,
+          \t\t"zone_radius": 200.0,
+          \t\t"claimed_trades": _claimed_trades.keys()
+          \t}
+          \tif world and world.has_node("DropAndZone"):
+          \t\tvar dz = world.get_node("DropAndZone")
+          \t\tsnap["zone_center"] = dz.zone_center
+          \t\tsnap["zone_radius"] = dz.zone_radius
+          \trpc_id(peer_id, "rpc_push_full_state", snap)
+
+          func try_lock_trade(listing_index: int, buyer_id: int) -> bool:
+          \tif _claimed_trades.has(listing_index):
+          \t\treturn false
+          \t_claimed_trades[listing_index] = buyer_id
+          \treturn true
+
+          func reset_trades() -> void:
+          \t_claimed_trades.clear()
+          """.replace("          ", ""), encoding="utf-8")
+
+          sync_path = Path("scripts/network/DeployedNetworkSync.gd")
+          if sync_path.exists():
+              txt = sync_path.read_text(encoding="utf-8")
+              if "var _trade_locks:" not in txt:
+                  txt += """
+          # Atomic host-side trade claim lock (prevents duplicate buys in 4+ player lobbies)
+          var _trade_locks: Dictionary = {}
+
+          @rpc("any_peer", "reliable")
+          func rpc_request_trade_claim(index: int, buyer_id: int) -> void:
+          \tif not multiplayer.has_multiplayer_peer() or not multiplayer.is_server():
+          \t\treturn
+          \tif _trade_locks.has(index):
+          \t\treturn
+          \t_trade_locks[index] = buyer_id
+          \trpc("rpc_claim_trade", index, buyer_id)
+          """.replace("          ", "")
+                  sync_path.write_text(txt, encoding="utf-8")
+          PY
+
+      - name: Commit LAN hardening to main
+        run: |
+          set -euo pipefail
+          git config user.name "deployed-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "${{ inputs.commit_message }}"
+          git push origin main
