@@ -19,17 +19,10 @@ func audit_icon_wiring() -> Dictionary:
 	var project_text := _read_text(PROJECT_CFG_PATH)
 	var presets_text := _read_text(PRESETS_CFG_PATH)
 
-	var has_app_icon := project_text.contains("config/icon=")
-	var has_android_icon := presets_text.contains("launcher_icon") or presets_text.contains("icon")
-
 	var report := {
 		"svg_exists": svg_exists,
-		"project_has_icon_key": has_app_icon,
-		"preset_mentions_icon": has_android_icon,
-		"recommended_project_keys": [
-			'application/config/name="Deployed"',
-			'application/config/icon="res://assets/branding/deployed_icon.svg"',
-		],
+		"project_has_icon_key": project_text.contains("config/icon="),
+		"preset_mentions_icon": presets_text.contains("launcher_icon") or presets_text.contains("icon"),
 	}
 	branding_audited.emit(report)
 	return report
