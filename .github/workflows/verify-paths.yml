@@ -18,13 +18,11 @@ jobs:
         run: |
           set -euo pipefail
 
-          ls -la
-          ls -la assets/branding 2>/dev/null || true
-
           missing=0
           checked=0
 
           while IFS= read -r res_path; do
+            [ -z "$res_path" ] && continue
             checked=$((checked + 1))
             repo_path="${res_path#res://}"
             if [ -f "$repo_path" ]; then
@@ -34,10 +32,17 @@ jobs:
               missing=$((missing + 1))
             fi
           done < <(
-            grep -oE 'res://[^"[:space:]]+\.(gd|tscn|png|svg|tres)' \
-              scenes/MainMenu.tscn scenes/BattlefieldMain.tscn project.godot \
+            grep -hoE 'res://[^"[:space:]]+\.(gd|tscn|png|svg|tres)' \
+              project.godot scenes/MainMenu.tscn scenes/BattlefieldMain.tscn 2>/dev/null \
               | sort -u
           )
+
+          if [ -f assets/branding/deployed_icon.png ] || [ -f assets/branding/deployed_icon.svg ]; then
+            echo "OK      assets/branding/deployed_icon.(png|svg)"
+          else
+            echo "MISSING assets/branding/deployed_icon.(png|svg)"
+            missing=$((missing + 1))
+          fi
 
           if [ ! -f export_presets.cfg ]; then
             echo "MISSING export_presets.cfg"
