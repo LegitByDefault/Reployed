@@ -12,8 +12,8 @@ func _ready() -> void:
 	_refresh_cash()
 
 func _refresh_cash() -> void:
-	if Engine.has_singleton("StashManager") or has_node("/root/StashManager"):
-		var stash := get_node("/root/StashManager")
+	var stash := get_node_or_null("/root/StashManager")
+	if stash:
 		cash_label.text = "Cash: $%d" % int(stash.cash)
 
 func _on_about_pressed() -> void:
