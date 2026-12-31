@@ -35,3 +35,6 @@ func _on_unlock_dev_pressed() -> void:
 
 func _on_open_lobby_pressed() -> void:
 	get_tree().change_scene_to_file("res://scenes/DeployedLobby.tscn")
+
+func _on_open_stash_pressed() -> void:
+	get_tree().change_scene_to_file("res://scenes/DeployedStashScreen.tscn")
