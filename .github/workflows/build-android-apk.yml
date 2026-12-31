@@ -13,8 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GODOT_VERSION: "4.8-stable"
-      ANDROID_HOME: "/usr/local/lib/android/sdk"
-      ANDROID_SDK_ROOT: "/usr/local/lib/android/sdk"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -29,23 +27,29 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}"
-          mkdir -p /opt/godot "$TPL_DIR" /tmp/tpl_extract
+          TPL_BASE="$HOME/.local/share/godot/export_templates"
+          TPL_DASH="$TPL_BASE/4.8-stable"
+          TPL_DOT="$TPL_BASE/4.8.stable"
+          mkdir -p /opt/godot "$TPL_DASH" "$TPL_DOT" /tmp/tpl_extract
 
-          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip" -o /tmp/godot.zip
           unzip -q /tmp/godot.zip -d /opt/godot
           BIN=$(find /opt/godot -type f -executable -name 'Godot_*linux*' | head -n 1)
           test -n "$BIN"
           sudo mv "$BIN" /usr/local/bin/godot
           sudo chmod +x /usr/local/bin/godot
 
-          curl -fsSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.zip
+          curl -fsSL "https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz" -o /tmp/templates.zip
           unzip -q /tmp/templates.zip -d /tmp/tpl_extract
           if [ -d /tmp/tpl_extract/templates ]; then
-            mv /tmp/tpl_extract/templates/* "$TPL_DIR/"
+            cp -rn /tmp/tpl_extract/templates/* "$TPL_DASH/"
           else
-            mv /tmp/tpl_extract/* "$TPL_DIR/"
+            cp -rn /tmp/tpl_extract/* "$TPL_DASH/"
           fi
+
+          cp -rn "$TPL_DASH"/* "$TPL_DOT/"
+          ls -la "$TPL_DOT"
+          test -f "$TPL_DOT/android_debug.apk"
 
       - name: Make debug keystore
         shell: bash
@@ -69,9 +73,6 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          echo "=== PRESET CHECK ==="
-          grep -E '^name=|^platform=|^architectures/arm64-v8a=|^launcher_icons/' export_presets.cfg || true
-
           set +e
           godot --headless --export-debug "Android" build/Deployed-debug.apk > /tmp/godot_export.log 2>&1
           rc=$?
