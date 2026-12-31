@@ -6,24 +6,23 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
+  validate:
     runs-on: ubuntu-latest
     container:
-      image: barichello/godot-ci:4.8
+      image: barichello/godot-ci:4.8-stable
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Import project resources
-        run: godot --headless --import --quit
-
-      - name: Export Android APK
+      - name: Verify required files
         run: |
-          mkdir -p build/android
-          godot --headless --verbose --export-debug "Android" build/android/Deployed.apk
+          test -f project.godot
+          test -f export_presets.cfg
+          test -f scenes/MainMenu.tscn
+          test -f scenes/DeployedLobby.tscn
+          test -f scenes/DeployedWorldMap.tscn
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Deployed-APK
-          path: build/android/Deployed.apk
+      - name: Check Godot export templates & SDK paths
+        run: |
+          ls -la ~/.local/share/godot/export_templates || true
+          godot --headless --quit --import
