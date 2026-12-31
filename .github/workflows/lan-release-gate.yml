@@ -1,0 +1,41 @@
+name: Deployed LAN Release Gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      rc_tag:
+        description: "Release candidate label (e.g. rc-1)"
+        required: false
+        default: "rc-1"
+
+jobs:
+  gate-and-snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Verify release gate scripts and RPC hooks
+        run: |
+          set -euo pipefail
+          test -f scripts/network/DeployedNetworkSync.gd
+          test -f scripts/comms/DeployedMicPipeline.gd
+          test -f scripts/ui/DeployedConfigScreen.gd
+          test -f scripts/world/DeployedWorldIntegration.gd
+          grep -q "rpc_claim_trade" scripts/network/DeployedNetworkSync.gd
+          grep -q "rpc_sync_zone" scripts/network/DeployedNetworkSync.gd
+          echo "Release gate verified for ${{ inputs.rc_tag }}."
+
+      - name: Package RC snapshot artifact
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          tar -czf "build/Deployed-${{ inputs.rc_tag }}.tar.gz" --exclude='.git' --exclude='.github' --exclude='build' .
+
+      - name: Upload RC snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: Deployed-RC-Snapshot
+          path: build/Deployed-*.tar.gz
