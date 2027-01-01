@@ -1,8 +1,9 @@
 extends "res://scripts/core/DeployedDevAccess.gd"
 
-## View and button-layout options.
+## View, button-layout and help options.
 
 const LAYOUT_PATH := "user://layout.json"
+const HELP := "MOVE: left stick, push fully up to sprint.\nCROUCH button: tap to crouch or stand, hold to lie prone.\nFIRE works while moving. AIM scopes. | changes fire mode. SWAP changes weapon.\nNADE: hold to see the arc, release to throw.\nMINE: plants at your feet, arms in 3 s.\nDIG: stand still 4 s to raise dirt cover.\nLIMP: play dead while running, crouch-moving or prone.\nCrates: walk into them. Extraction: stay on the pad.\nDual-player: both phones on the same Wi-Fi; one hosts, the other joins with the IP shown."
 
 var note: Label
 
@@ -36,7 +37,11 @@ func _build() -> void:
 		if controls:
 			controls.load_layout()
 		note.text = "Layout loaded.")
+	_button(rows, "Help", func() -> void:
+		note.text = "" if note.text == HELP else HELP)
 	note = Label.new()
+	note.custom_minimum_size.x = 420.0
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rows.add_child(note)
 
 func _controls() -> Node:

@@ -6,6 +6,7 @@ func _show_menu() -> void:
 		if child is Button and child.text == "LOADOUT / LAN MENU":
 			child.hide()
 	_weapon_choice()
+	_choice("Map", "map", ["Countryside", "Village", "City", "Mountains"], ["Countryside", "Village", "City", "Mountains"], 0)
 	_choice("Time of day", "start_hour", ["Dawn", "Morning", "Noon", "Dusk", "Midnight"], [6.0, 9.0, 12.0, 18.0, 0.0], 1)
 	_choice("Weather", "weather", ["Clear", "Rain", "Fog", "Snow", "Storm", "Random"], ["Clear", "Rain", "Fog", "Snow", "Storm", "Random"], 0)
 	_choice("Length of a full day", "day_minutes", ["12 minutes", "24 minutes", "48 minutes"], [12.0, 24.0, 48.0], 1)
