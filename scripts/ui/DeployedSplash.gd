@@ -3,17 +3,16 @@ extends Control
 ## Title screen, then pregame mode selection.
 
 const MODES := [
-	{"name": "Solo Raid", "ready": true, "brief": "Drop in, fight the bots, reach the extraction pad."},
-	{"name": "Hostage Rescue", "ready": true, "brief": "Captors hold a blindfolded hostage in a forest house. Rescuers get them out."},
-	{"name": "Intel Recovery", "ready": false, "brief": "Take intel from two compounds. Stay unseen and the $50,000 safe is left open."},
-	{"name": "Base Recon", "ready": false, "brief": "Sniper, spotter and infiltrator quietly scout a compound."},
-	{"name": "Covert Release", "ready": false, "brief": "Rescue or silence the hostage before they give up your team's intel."},
-	{"name": "Evade & Extract", "ready": false, "brief": "Escape may not be an option. Shake your trackers and reach the Hueys."},
+	{"name": "Solo Raid", "brief": "Drop in, fight the bots, reach the extraction pad."},
+	{"name": "Hostage Rescue", "brief": "Captors hold a blindfolded hostage in a forest house. Get them out."},
+	{"name": "Intel Recovery", "brief": "Take intel from two compounds. Stay unseen for the $50,000."},
+	{"name": "Base Recon", "brief": "Quietly observe a compound and get back."},
+	{"name": "Covert Release", "brief": "Rescue or silence the hostage before they give up your intel."},
+	{"name": "Evade & Extract", "brief": "Escape may not be an option. Shake your trackers and reach the Hueys."},
 ]
 
 var _menu: VBoxContainer
 var _brief: Label
-var _deploy: Button
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -64,7 +63,7 @@ func _show_menu() -> void:
 
 	var picker := OptionButton.new()
 	for mode in MODES:
-		picker.add_item(mode["name"] if mode["ready"] else "%s (in development)" % mode["name"])
+		picker.add_item(mode["name"])
 	_add("SELECT MODE", picker)
 	_brief = Label.new()
 	_brief.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -93,7 +92,7 @@ func _show_menu() -> void:
 		GameConfig.match_settings["team_a_percent"] = int(v)
 		ratio_label.text = "Team split: %d / %d" % [int(v), 100 - int(v)])
 
-	_deploy = _button("DEPLOY", func() -> void: get_tree().change_scene_to_file("res://scenes/BattlefieldMain.tscn"))
+	_button("DEPLOY", func() -> void: get_tree().change_scene_to_file("res://scenes/BattlefieldMain.tscn"))
 	_button("LOADOUT / LAN MENU", func() -> void: get_tree().change_scene_to_file("res://scenes/MainMenu.tscn"))
 	picker.item_selected.connect(_on_mode)
 	_on_mode(0)
@@ -106,15 +105,13 @@ func _add(title: String, control: Control) -> Label:
 	_menu.add_child(control)
 	return label
 
-func _button(title: String, action: Callable) -> Button:
+func _button(title: String, action: Callable) -> void:
 	var b := Button.new()
 	b.text = title
 	b.custom_minimum_size.y = 72
 	b.pressed.connect(action)
 	_menu.add_child(b)
-	return b
 
 func _on_mode(index: int) -> void:
 	GameConfig.match_settings["mode"] = MODES[index]["name"]
 	_brief.text = MODES[index]["brief"]
-	_deploy.disabled = not MODES[index]["ready"]
