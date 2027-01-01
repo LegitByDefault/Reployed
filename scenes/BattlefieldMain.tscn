@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/DeployedWorldMap.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/modes/ModeDirectorSenses.gd" id="2"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/modes/MatchExtras.gd" id="4"]
 [ext_resource type="Script" path="res://scripts/modes/WeaponFeel.gd" id="5"]
 [ext_resource type="Script" path="res://scripts/modes/SoldierView.gd" id="6"]
+[ext_resource type="Script" path="res://scripts/modes/SkyWeather.gd" id="7"]
 
 [node name="BattlefieldMain" instance=ExtResource("1")]
 
@@ -23,3 +24,6 @@ script = ExtResource("5")
 
 [node name="SoldierView" type="Node3D" parent="."]
 script = ExtResource("6")
+
+[node name="SkyWeather" type="Node3D" parent="."]
+script = ExtResource("7")
