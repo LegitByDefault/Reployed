@@ -39,17 +39,17 @@ func join(address: String) -> void:
 func _on_peer(id: int) -> void:
 	if not multiplayer.is_server():
 		return
-	start_match.rpc_id(id)
+	start_match.rpc_id(id, str(GameConfig.match_settings.get("mode", "Solo Raid")))
 	if together:
 		_enter()
 
-## The host keeps their own bot settings.
+## The host keeps their own mode and bot settings.
 func _enter() -> void:
-	GameConfig.match_settings["mode"] = "Solo Raid"
 	get_tree().change_scene_to_file("res://scenes/BattlefieldMain.tscn")
 
-## The friend never runs bots; the host's bots are copied over.
+## The friend plays the host's mode. The host's bots are copied over.
 @rpc("authority", "call_remote", "reliable")
-func start_match() -> void:
+func start_match(mode: String) -> void:
+	GameConfig.match_settings["mode"] = mode
 	GameConfig.match_settings["bots_enabled"] = false
 	_enter()

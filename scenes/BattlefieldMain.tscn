@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/DeployedWorldMap.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/modes/ModeDirectorSenses.gd" id="2"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://scripts/modes/Battlefield.gd" id="10"]
 [ext_resource type="Script" path="res://scripts/modes/Scenery.gd" id="11"]
 [ext_resource type="Script" path="res://scripts/modes/BotSync.gd" id="12"]
+[ext_resource type="Script" path="res://scripts/modes/ModeSync.gd" id="13"]
 
 [node name="BattlefieldMain" instance=ExtResource("1")]
 
@@ -44,6 +45,9 @@ script = ExtResource("11")
 
 [node name="BotSync" type="Node3D" parent="."]
 script = ExtResource("12")
+
+[node name="ModeSync" type="Node3D" parent="."]
+script = ExtResource("13")
 
 [node name="SelfTest" type="Node" parent="."]
 script = ExtResource("9")
