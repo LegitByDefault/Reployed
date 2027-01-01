@@ -25,7 +25,7 @@ func host(go_together: bool) -> void:
 			found.append(address)
 	status.emit("Your IP: %s" % ", ".join(found))
 	if not together:
-		start_match()
+		_enter()
 
 func join(address: String) -> void:
 	var peer := ENetMultiplayerPeer.new()
@@ -41,10 +41,15 @@ func _on_peer(id: int) -> void:
 		return
 	start_match.rpc_id(id)
 	if together:
-		start_match()
+		_enter()
 
+## The host keeps their own bot settings.
+func _enter() -> void:
+	GameConfig.match_settings["mode"] = "Solo Raid"
+	get_tree().change_scene_to_file("res://scenes/BattlefieldMain.tscn")
+
+## The friend never runs bots; the host's bots are copied over.
 @rpc("authority", "call_remote", "reliable")
 func start_match() -> void:
-	GameConfig.match_settings["mode"] = "Solo Raid"
 	GameConfig.match_settings["bots_enabled"] = false
-	get_tree().change_scene_to_file("res://scenes/BattlefieldMain.tscn")
+	_enter()
