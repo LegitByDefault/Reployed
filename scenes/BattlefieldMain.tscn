@@ -6,7 +6,7 @@
 [ext_resource type="Script" path="res://scripts/modes/MatchExtras.gd" id="4"]
 [ext_resource type="Script" path="res://scripts/modes/WeaponFeel.gd" id="5"]
 [ext_resource type="Script" path="res://scripts/modes/SoldierView.gd" id="6"]
-[ext_resource type="Script" path="res://scripts/modes/SkyWeather.gd" id="7"]
+[ext_resource type="Script" path="res://scripts/modes/SnowWeather.gd" id="7"]
 
 [node name="BattlefieldMain" instance=ExtResource("1")]
 

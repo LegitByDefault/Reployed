@@ -1,87 +1,9 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/core/DeployedMainBootstrap.gd" id="1_boot"]
-[ext_resource type="Script" path="res://scripts/ui/DeployedShellCoordinator.gd" id="2_coord"]
-[ext_resource type="Script" path="res://scripts/ui/DeployedFrontendShell.gd" id="3_shell"]
-[ext_resource type="Script" path="res://scripts/ui/DeployedTouchHud.gd" id="4_hud"]
-[ext_resource type="Script" path="res://scripts/economy/DeployedOffersBoard.gd" id="5_offers"]
-[ext_resource type="Script" path="res://scripts/comms/DeployedRadioSystem.gd" id="6_radio"]
-[ext_resource type="Script" path="res://scripts/comms/DeployedProximityVoice.gd" id="7_voice"]
-[ext_resource type="Script" path="res://scripts/combat/DeployedBallistics.gd" id="8_ballistics"]
-[ext_resource type="Script" path="res://scripts/combat/DeployedWeaponCatalog.gd" id="9_weapons"]
-[ext_resource type="Script" path="res://scripts/network/DeployedMatchDirector.gd" id="10_director"]
-[ext_resource type="Script" path="res://scripts/world/DeployedEnvironmentCycle.gd" id="11_env"]
-[ext_resource type="Script" path="res://scripts/world/DeployedCacheSpawner.gd" id="12_caches"]
+[ext_resource type="Script" path="res://scripts/ui/DeployedSplashSafehouse.gd" id="1"]
 
-[node name="MainMenu" type="Node"]
-script = ExtResource("1_boot")
-coordinator_path = NodePath("Coordinator")
-frontend_layer_path = NodePath("FrontendLayer")
-hud_layer_path = NodePath("HudLayer")
-
-[node name="Coordinator" type="Node" parent="."]
-script = ExtResource("2_coord")
-shell_path = NodePath("../FrontendLayer/DeployedFrontendShell")
-lobby_path = NodePath("../Systems/MatchDirector")
-offers_board_path = NodePath("../Systems/OffersBoard")
-radio_system_path = NodePath("../Systems/RadioSystem")
-default_lan_port = 24567
-beacon_port = 24568
-beacon_interval_sec = 1.0
-host_ttl_sec = 4.0
-default_match_scene = "res://scenes/BattlefieldMain.tscn"
-
-[node name="Systems" type="Node" parent="."]
-
-[node name="MatchDirector" type="Node" parent="Systems"]
-script = ExtResource("10_director")
-
-[node name="OffersBoard" type="Node" parent="Systems"]
-script = ExtResource("5_offers")
-
-[node name="RadioSystem" type="Node" parent="Systems"]
-script = ExtResource("6_radio")
-
-[node name="ProximityVoice" type="Node" parent="Systems"]
-script = ExtResource("7_voice")
-
-[node name="Ballistics" type="Node" parent="Systems"]
-script = ExtResource("8_ballistics")
-
-[node name="WeaponCatalog" type="Node" parent="Systems"]
-script = ExtResource("9_weapons")
-
-[node name="EnvironmentCycle" type="Node" parent="Systems"]
-script = ExtResource("11_env")
-
-[node name="CacheSpawner" type="Node" parent="Systems"]
-script = ExtResource("12_caches")
-
-[node name="FrontendLayer" type="CanvasLayer" parent="."]
-layer = 10
-
-[node name="DeployedFrontendShell" type="Control" parent="FrontendLayer"]
-layout_mode = 3
+[node name="Splash" type="Control"]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-script = ExtResource("3_shell")
-match_scene_path = "res://scenes/BattlefieldMain.tscn"
-default_map_id = "ridge_creek_01"
-max_lan_players = 10
-default_lan_port = 24567
-
-[node name="HudLayer" type="CanvasLayer" parent="."]
-layer = 20
-visible = false
-
-[node name="DeployedTouchHud" type="Control" parent="HudLayer"]
-layout_mode = 3
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-script = ExtResource("4_hud")
+script = ExtResource("1")

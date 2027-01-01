@@ -14,7 +14,7 @@ var hit_counts := {
 var severed_limbs: Array[String] = []
 
 func apply_hit(zone: String, raw_damage: float, is_explosive: bool = false) -> void:
-	var dmg := raw_damage * GameConfig.dev_settings["global_damage_mult"]
+	var dmg: float = raw_damage * float(GameConfig.dev_settings["global_damage_mult"])
 	if zone == "head":
 		dmg *= 2.2
 	health -= dmg
