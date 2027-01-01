@@ -24,7 +24,7 @@ NetworkManager="*res://scripts/network/DeployedNetworkManager.gd"
 LanDiscovery="*res://scripts/network/DeployedLanDiscovery.gd"
 CrashLogger="*res://scripts/tools/DeployedCrashLogger.gd"
 LanSession="*res://scripts/network/DeployedLanSession.gd"
-DevAccess="*res://scripts/core/DeployedDevAccess.gd"
+DevAccess="*res://scripts/core/DeployedSettings.gd"
 
 [display]
 
