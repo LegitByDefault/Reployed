@@ -1,48 +1,5 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/ui/DeployedRadioHud.gd" id="1_radio"]
-
-[node name="DeployedRadioHud" type="Control"]
-layout_mode = 3
-anchors_preset = 0
-offset_left = 24.0
-offset_top = 84.0
-offset_right = 460.0
-offset_bottom = 260.0
-script = ExtResource("1_radio")
-
-[node name="Bar" type="HBoxContainer" parent="."]
-layout_mode = 0
-offset_right = 430.0
-offset_bottom = 40.0
-
-[node name="PowerToggle" type="CheckButton" parent="Bar"]
-layout_mode = 2
-button_pressed = true
-text = "Radio"
-
-[node name="ChannelSpin" type="SpinBox" parent="Bar"]
-layout_mode = 2
-min_value = 1.0
-max_value = 16.0
-value = 1.0
-
-[node name="RadioInput" type="LineEdit" parent="Bar"]
-layout_mode = 2
-size_flags_horizontal = 3
-placeholder_text = "Radio msg..."
-
-[node name="SendButton" type="Button" parent="Bar"]
-layout_mode = 2
-text = "Send"
-
-[node name="RadioLog" type="RichTextLabel" parent="."]
-layout_mode = 0
-offset_top = 46.0
-offset_right = 430.0
-offset_bottom = 170.0
-bbcode_enabled = true
-
-[connection signal="value_changed" from="Bar/ChannelSpin" to="." method="_on_channel_changed"]
-[connection signal="toggled" from="Bar/PowerToggle" to="." method="_on_power_toggled"]
-[connection signal="pressed" from="Bar/SendButton" to="." method="_on_send_pressed"]
+[node name="RadioHud" type="Control"]
+visible = false
+mouse_filter = 2

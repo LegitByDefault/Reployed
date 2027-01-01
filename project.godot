@@ -4,12 +4,12 @@ config_version=5
 [application]
 
 config/name="Deployed"
-run/main_scene="res://scenes/MainMenu.tscn"
+run/main_scene="res://scenes/Splash.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
-config/icon="res://assets/branding/deployed_icon.png"
-boot_splash/bg_color=Color(0.06, 0.07, 0.06, 1)
+config/icon="res://assets/branding/download.png"
+boot_splash/bg_color=Color(0, 0, 0, 1)
 boot_splash/fullsize=true
-boot_splash/image="res://assets/branding/deployed_icon.png"
+boot_splash/image="res://assets/branding/download.png"
 
 [autoload]
 

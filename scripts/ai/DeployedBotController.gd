@@ -13,6 +13,7 @@ extends CharacterBody3D
 @onready var nav_agent: NavigationAgent3D = get_node_or_null("NavigationAgent3D")
 
 var _origin: Vector3
+var _dead := false
 var _target: Vector3
 var _speed_mult: float = 1.0
 var _fire_timer: float = 0.0
@@ -24,6 +25,10 @@ func _ready() -> void:
 	if limb_damage:
 		limb_damage.movement_penalty_changed.connect(_on_limb_penalty)
 		limb_damage.player_died.connect(_on_bot_died)
+
+func apply_shot(damage: float, is_explosive: bool = false) -> void:
+	if limb_damage and not _dead:
+		limb_damage.apply_hit("torso", damage, is_explosive)
 
 func _pick_new_target() -> void:
 	var angle := randf() * TAU
@@ -80,22 +85,20 @@ func _try_shoot_at(enemy: DeployedPlayer) -> void:
 	var from := global_position + Vector3.UP * 1.4
 	var to := enemy.global_position + Vector3.UP * 1.1
 	var query := PhysicsRayQueryParameters3D.create(from, to)
-	query.collide_with_areas = true
 	query.exclude = [get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
+	if hit.get("collider") != enemy or not enemy.limb_damage:
 		return
-	var collider: Object = hit.get("collider")
-	if collider and collider.has_method("apply_shot"):
-		collider.apply_shot(shot_damage, false)
-	elif enemy.limb_damage:
-		var zone := "left_knee" if randf() < 0.25 else "torso"
-		enemy.limb_damage.apply_hit(zone, shot_damage, false)
+	var zone := "left_knee" if randf() < 0.25 else "torso"
+	enemy.limb_damage.apply_hit(zone, shot_damage, false)
 
 func _on_limb_penalty(speed_mult: float, _can_sprint: bool) -> void:
 	_speed_mult = speed_mult
 
 func _on_bot_died() -> void:
+	if _dead:
+		return
+	_dead = true
 	var stash := get_node_or_null("/root/StashManager")
 	if stash:
 		stash.cash += bounty_cash
