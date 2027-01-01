@@ -1,0 +1,72 @@
+name: Check and build Claude branch
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "claude/**" ]
+    paths-ignore: [ "build-report.txt" ]
+
+permissions:
+  contents: write
+
+jobs:
+  check-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Godot and export templates
+        run: |
+          set -euo pipefail
+          BASE=https://github.com/godotengine/godot/releases/download/4.8-stable
+          TPL="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p /tmp/godot /tmp/tpl "$TPL" ~/.android
+          curl -fsSL "$BASE/Godot_v4.8-stable_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          sudo mv /tmp/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
+          curl -fsSL "$BASE/Godot_v4.8-stable_export_templates.tpz" -o /tmp/tpl.zip
+          unzip -q /tmp/tpl.zip -d /tmp/tpl
+          cp -r /tmp/tpl/templates/* "$TPL/"
+          keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Check scripts, run a match, build APK
+        shell: bash {0}
+        run: |
+          mkdir -p build
+          timeout 600 godot --headless --import > /tmp/import.log 2>&1
+          timeout 120 godot --headless --quit-after 600 res://scenes/Splash.tscn > /tmp/menu.log 2>&1
+          timeout 120 godot --headless --quit-after 900 res://scenes/BattlefieldMain.tscn > /tmp/match.log 2>&1
+          timeout 900 godot --headless --export-debug "Android" build/Deployed-debug.apk > /tmp/export.log 2>&1
+          rc=$?
+          {
+            echo "commit $GITHUB_SHA"
+            echo "export exit code $rc"
+            if [ -f build/Deployed-debug.apk ]; then echo "APK built"; else echo "APK NOT built"; fi
+            for log in import menu match export; do
+              echo "===== $log ====="
+              grep -E -A3 "SCRIPT ERROR|Parse Error|^ERROR|Failed to" "/tmp/$log.log" | head -150
+            done
+          } > build-report.txt
+          cat build-report.txt
+
+      - name: Save report to the branch
+        run: |
+          git config user.name "build-check"
+          git config user.email "actions@users.noreply.github.com"
+          git add build-report.txt
+          git commit -m "Build report [skip ci]" || exit 0
+          git pull --rebase origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Deployed-debug-apk
+          path: build/Deployed-debug.apk
+          if-no-files-found: warn
