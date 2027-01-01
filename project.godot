@@ -23,6 +23,7 @@ StashManager="*res://scripts/economy/StashManager.gd"
 NetworkManager="*res://scripts/network/DeployedNetworkManager.gd"
 LanDiscovery="*res://scripts/network/DeployedLanDiscovery.gd"
 CrashLogger="*res://scripts/tools/DeployedCrashLogger.gd"
+LanSession="*res://scripts/network/DeployedLanSession.gd"
 
 [rendering]
 
