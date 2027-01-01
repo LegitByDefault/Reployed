@@ -14,6 +14,7 @@ func _build() -> void:
 		var controls := _controls()
 		if controls:
 			settings.visible = false
+			note.text = ""
 			controls.start_edit()
 		else:
 			note.text = "Open this during a match.")
@@ -39,10 +40,15 @@ func _build() -> void:
 		note.text = "Layout loaded.")
 	_button(rows, "Help", func() -> void:
 		note.text = "" if note.text == HELP else HELP)
+	# Beside the panel, so long text is not pushed off the screen.
 	note = Label.new()
-	note.custom_minimum_size.x = 420.0
+	note.position = Vector2(660, 300)
+	note.size = Vector2(440, 360)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rows.add_child(note)
+	add_child(note)
+	settings.visibility_changed.connect(func() -> void:
+		note.visible = settings.visible)
+	note.visible = false
 
 func _controls() -> Node:
 	var world := _world()
