@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://scenes/DeployedWorldMap.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/modes/ModeDirectorSenses.gd" id="2"]
-[ext_resource type="Script" path="res://scripts/modes/LanMatchRadio.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/modes/LanSquad.gd" id="3"]
 [ext_resource type="Script" path="res://scripts/modes/MatchExtras.gd" id="4"]
 [ext_resource type="Script" path="res://scripts/modes/WeaponFeel.gd" id="5"]
 [ext_resource type="Script" path="res://scripts/modes/SoldierView.gd" id="6"]
@@ -11,7 +11,7 @@
 [ext_resource type="Script" path="res://scripts/qa/SelfTest.gd" id="9"]
 [ext_resource type="Script" path="res://scripts/modes/Battlefield.gd" id="10"]
 [ext_resource type="Script" path="res://scripts/modes/Scenery.gd" id="11"]
-[ext_resource type="Script" path="res://scripts/modes/BotSync.gd" id="12"]
+[ext_resource type="Script" path="res://scripts/modes/BotSyncSquad.gd" id="12"]
 [ext_resource type="Script" path="res://scripts/modes/ModeSync.gd" id="13"]
 
 [node name="BattlefieldMain" instance=ExtResource("1")]

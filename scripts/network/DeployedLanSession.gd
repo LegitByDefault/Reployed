@@ -1,8 +1,9 @@
 extends Node
 
-## Survives scene changes, so a friend can join after the host is already in.
+## Survives scene changes, so friends can join after the host is already in.
 
 const PORT := 24567
+const MAX_FRIENDS := 10
 
 signal status(text: String)
 
@@ -14,7 +15,7 @@ func _ready() -> void:
 func host(go_together: bool) -> void:
 	var peer := ENetMultiplayerPeer.new()
 	multiplayer.multiplayer_peer = null
-	if peer.create_server(PORT, 1) != OK:
+	if peer.create_server(PORT, MAX_FRIENDS) != OK:
 		status.emit("Could not host.")
 		return
 	multiplayer.multiplayer_peer = peer
@@ -40,14 +41,15 @@ func _on_peer(id: int) -> void:
 	if not multiplayer.is_server():
 		return
 	start_match.rpc_id(id, str(GameConfig.match_settings.get("mode", "Solo Raid")))
-	if together:
+	var scene := get_tree().current_scene
+	if together and not (scene and scene.name == "BattlefieldMain"):
 		_enter()
 
 ## The host keeps their own mode and bot settings.
 func _enter() -> void:
 	get_tree().change_scene_to_file("res://scenes/BattlefieldMain.tscn")
 
-## The friend plays the host's mode. The host's bots are copied over.
+## Friends play the host's mode. The host's bots are copied over.
 @rpc("authority", "call_remote", "reliable")
 func start_match(mode: String) -> void:
 	GameConfig.match_settings["mode"] = mode
