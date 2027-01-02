@@ -1,4 +1,4 @@
-commit d9b06a871a68e4c2468f101ecd169a020a48bcec
+commit e39907b8c7055cd3da2256fa9414420abaef44ec
 export exit code 0
 APK built
 ===== import =====
