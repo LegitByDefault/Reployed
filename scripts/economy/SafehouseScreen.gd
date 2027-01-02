@@ -10,11 +10,15 @@ const CATALOG := [
 	{"id": "mag_556", "name": "5.56 magazine", "price": 250},
 	{"id": "frag", "name": "Frag grenade", "price": 1200},
 	{"id": "claymore", "name": "Claymore", "price": 2500},
-	{"id": "pistol", "name": "Pistol", "price": 3500},
+	{"id": "pistol", "name": "1911 pistol", "price": 3500},
 	{"id": "helmet", "name": "Helmet", "price": 4500},
 	{"id": "vest_lv1", "name": "Ballistic vest Lv1", "price": 6000},
+	{"id": "pack_medium", "name": "Medium backpack", "price": 6000},
 	{"id": "radio_manpack", "name": "Manpack radio", "price": 9000},
+	{"id": "smg", "name": "Thompson .45", "price": 11000},
+	{"id": "ak47", "name": "AK-47", "price": 12000},
 	{"id": "rifle_m4", "name": "M4A1", "price": 14000},
+	{"id": "pack_large", "name": "Large backpack", "price": 14000},
 	{"id": "nvg", "name": "Night vision", "price": 22000},
 	{"id": "sniper", "name": "Sniper rifle", "price": 30000},
 ]
@@ -40,6 +44,7 @@ func _ready() -> void:
 	_status = Label.new()
 	_list.add_child(_status)
 	_button("BACK", queue_free)
+	_button("SELL / OFFERS", func() -> void: add_child(load("res://scripts/economy/Market.gd").new()))
 	_button("Buy another safe  $%d" % SAFE_PRICE, _buy_safe)
 	_button("Hide $10,000 in the walls", _hide.bind(10000))
 	_button("Take $10,000 out of the walls", _hide.bind(-10000))
