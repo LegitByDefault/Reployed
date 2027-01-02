@@ -1,4 +1,4 @@
-[gd_scene load_steps=17 format=3]
+[gd_scene load_steps=18 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/DeployedWorldMap.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/modes/ModeDirectorSenses.gd" id="2"]
@@ -16,6 +16,7 @@
 [ext_resource type="Script" path="res://scripts/modes/Inventory.gd" id="14"]
 [ext_resource type="Script" path="res://scripts/economy/MarketAnon.gd" id="15"]
 [ext_resource type="Script" path="res://scripts/modes/Vehicles.gd" id="16"]
+[ext_resource type="Script" path="res://scripts/modes/Climbing.gd" id="17"]
 
 [node name="BattlefieldMain" instance=ExtResource("1")]
 
@@ -60,6 +61,9 @@ script = ExtResource("15")
 
 [node name="Vehicles" type="Node3D" parent="."]
 script = ExtResource("16")
+
+[node name="Climbing" type="Node3D" parent="."]
+script = ExtResource("17")
 
 [node name="SelfTest" type="Node" parent="."]
 script = ExtResource("9")
