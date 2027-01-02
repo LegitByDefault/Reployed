@@ -1,4 +1,4 @@
-[gd_scene load_steps=21 format=3]
+[gd_scene load_steps=23 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/DeployedWorldMap.tscn" id="1"]
 [ext_resource type="Script" path="res://scripts/modes/ModeDirectorSenses.gd" id="2"]
@@ -9,7 +9,7 @@
 [ext_resource type="Script" path="res://scripts/modes/SnowWeather.gd" id="7"]
 [ext_resource type="Script" path="res://scripts/modes/Arsenal.gd" id="8"]
 [ext_resource type="Script" path="res://scripts/qa/SelfTest.gd" id="9"]
-[ext_resource type="Script" path="res://scripts/modes/Battlefield.gd" id="10"]
+[ext_resource type="Script" path="res://scripts/modes/Grenades.gd" id="10"]
 [ext_resource type="Script" path="res://scripts/modes/Scenery.gd" id="11"]
 [ext_resource type="Script" path="res://scripts/modes/BotSyncSquad.gd" id="12"]
 [ext_resource type="Script" path="res://scripts/modes/ModeSync.gd" id="13"]
@@ -20,6 +20,8 @@
 [ext_resource type="Script" path="res://scripts/modes/Attachments.gd" id="18"]
 [ext_resource type="Script" path="res://scripts/modes/Optics.gd" id="19"]
 [ext_resource type="Script" path="res://scripts/modes/Impacts.gd" id="20"]
+[ext_resource type="Script" path="res://scripts/modes/Breaching.gd" id="21"]
+[ext_resource type="Script" path="res://scripts/modes/GoreAndGuns.gd" id="22"]
 
 [node name="BattlefieldMain" instance=ExtResource("1")]
 
@@ -76,6 +78,12 @@ script = ExtResource("19")
 
 [node name="Impacts" type="Node3D" parent="."]
 script = ExtResource("20")
+
+[node name="Breaching" type="Node3D" parent="."]
+script = ExtResource("21")
+
+[node name="GoreAndGuns" type="Node3D" parent="."]
+script = ExtResource("22")
 
 [node name="SelfTest" type="Node" parent="."]
 script = ExtResource("9")
