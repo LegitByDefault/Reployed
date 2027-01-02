@@ -11,9 +11,10 @@ const CATALOG := [
 	{"id": "frag", "name": "Frag grenade", "price": 1200},
 	{"id": "claymore", "name": "Claymore", "price": 2500},
 	{"id": "pistol", "name": "1911 pistol", "price": 3500},
-	{"id": "helmet", "name": "Helmet", "price": 4500},
+	{"id": "helmet", "name": "Steel helmet", "price": 4500},
 	{"id": "vest_lv1", "name": "Ballistic vest Lv1", "price": 6000},
 	{"id": "pack_medium", "name": "Medium backpack", "price": 6000},
+	{"id": "helmet_kevlar", "name": "Kevlar helmet", "price": 8000},
 	{"id": "radio_manpack", "name": "Manpack radio", "price": 9000},
 	{"id": "smg", "name": "Thompson .45", "price": 11000},
 	{"id": "ak47", "name": "AK-47", "price": 12000},
@@ -21,6 +22,7 @@ const CATALOG := [
 	{"id": "pack_large", "name": "Large backpack", "price": 14000},
 	{"id": "nvg", "name": "Night vision", "price": 22000},
 	{"id": "sniper", "name": "Sniper rifle", "price": 30000},
+	{"id": "thermal", "name": "Infrared goggles", "price": 35000},
 ]
 
 var safes := 1
