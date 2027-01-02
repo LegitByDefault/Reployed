@@ -1,15 +1,22 @@
 extends "res://scripts/core/DeployedDevAccess.gd"
 
-## View, button-layout and help options.
+## View, button-layout, trading identity and help options.
 
 const LAYOUT_PATH := "user://layout.json"
-const HELP := "MOVE: left stick, push fully up to sprint.\nCROUCH button: tap to crouch or stand, hold to lie prone.\nFIRE works while moving. AIM scopes. | changes fire mode. SWAP changes weapon.\nNADE: hold to see the arc, release to throw.\nMINE: plants at your feet, arms in 3 s.\nDIG: stand still 4 s to raise dirt cover.\nLIMP: play dead while running, crouch-moving or prone.\nCrates: walk into them. Extraction: stay on the pad.\nDual-player: both phones on the same Wi-Fi; one hosts, the other joins with the IP shown."
+const HELP := "MOVE: left stick, push fully up to sprint.\nCROUCH button: tap to crouch or stand, hold to lie prone.\nFIRE works while moving. AIM scopes. | changes fire mode. SWAP changes weapon.\nNADE: hold to see the arc, release to throw.\nMINE: plants at your feet, arms in 3 s.\nDIG: stand still 4 s to raise dirt cover.\nLIMP: play dead while running, crouch-moving or prone.\nDRIVE appears beside a jeep or bicycle.\nBAG: use, drop and pick up items. OFFERS: trade with friends.\nDual-player: same Wi-Fi; one hosts, others join with the IP shown."
 
 var note: Label
 
 func _build() -> void:
 	super()
 	_toggle("First-person view", "first_person", false, func(_on: bool) -> void: pass)
+	_toggle("Reveal my name after a trade", "reveal", false, func(_on: bool) -> void: pass)
+	var trader := LineEdit.new()
+	trader.placeholder_text = "Trader name"
+	trader.max_length = 24
+	trader.text = str(config.get_value("user", "trader_name", ""))
+	trader.text_changed.connect(func(text: String) -> void: _store("user", "trader_name", text))
+	rows.add_child(trader)
 	_button(rows, "Move / resize buttons", func() -> void:
 		var controls := _controls()
 		if controls:
